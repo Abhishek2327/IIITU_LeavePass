@@ -44,14 +44,14 @@ export const LeavePass = ({ application }) => {
                 <ShieldCheck className="w-5 h-5 text-emerald-400" />
               </div>
               <div>
-                <h4 className="text-xs font-semibold tracking-wider text-blue-200 uppercase">
-                  Central Hostel Administration
+                <h4 className="text-[11px] font-semibold tracking-wider text-sky-200 uppercase">
+                  Indian Institute of Information Technology Una
                 </h4>
-                <h2 className="text-lg font-bold font-display text-white">DIGITAL LEAVE PASS</h2>
+                <h2 className="text-lg font-extrabold font-display text-white">IIITU DIGITAL LEAVE PASS</h2>
               </div>
             </div>
             <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-              VERIFIED
+              IIITU VERIFIED
             </span>
           </div>
 

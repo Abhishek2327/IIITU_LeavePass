@@ -8,13 +8,13 @@ import { Sliders, Save, Bell, Shield, Clock } from 'lucide-react';
 export const AdminSettings = () => {
   const { showToast } = useNotification();
   const [settings, setSettings] = useState({
-    collegeName: 'National Institute of Technology',
+    collegeName: 'Indian Institute of Information Technology, Una (IIITU)',
     curfewHour: '21:30',
     morningExitHour: '06:00',
     tokenValidityDays: 7,
     enableSmsGateways: true,
-    emergencyHelpline: '1800-112-9988',
-    chiefWardenOffice: 'Dean Office, Administrative Block 2',
+    emergencyHelpline: '01975-257903',
+    chiefWardenOffice: 'Dean (Student Affairs) Office, Admin Block, Saloh Campus',
   });
 
   const handleSave = (e) => {

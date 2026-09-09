@@ -27,9 +27,9 @@ export const Navbar = ({ onOpenSidebar }) => {
         <div className="flex items-center gap-2">
           <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
             <ShieldCheck className="w-3.5 h-3.5 text-blue-600" />
-            Hostel Safety Network
+            IIIT Una • Hostel Safety Network
           </span>
-          <span className="text-xs text-slate-400 hidden md:inline">• Academic Year 2026-27</span>
+          <span className="text-xs text-slate-400 hidden md:inline">• Saloh Campus 2026-27</span>
         </div>
       </div>
 

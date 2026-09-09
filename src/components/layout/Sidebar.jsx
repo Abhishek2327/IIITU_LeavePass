@@ -115,15 +115,15 @@ export const Sidebar = ({ isOpen, onClose }) => {
       >
         {/* Branding */}
         <div className="h-16 flex items-center px-6 border-b border-slate-800 gap-3">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-blue-600 to-indigo-500 flex items-center justify-center text-white shadow-md shadow-blue-500/20">
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-orange-600 via-blue-600 to-sky-500 flex items-center justify-center text-white shadow-md shadow-blue-500/20">
             <QrCode className="w-5 h-5" />
           </div>
           <div>
             <h1 className="text-base font-bold font-display tracking-tight text-white leading-none">
-              LeavePass
+              IIITU LeavePass
             </h1>
-            <span className="text-[10px] uppercase font-semibold tracking-wider text-blue-400">
-              Hostel Leave System
+            <span className="text-[10px] uppercase font-semibold tracking-wider text-orange-400">
+              IIIT Una Portal
             </span>
           </div>
         </div>
