@@ -4,6 +4,7 @@ export const ROLES = {
   HEAD_WARDEN: 'head_warden',
   SECURITY: 'security',
   ADMIN: 'admin',
+  PARENT: 'parent',
 };
 
 export const ROLE_LABELS = {
@@ -12,6 +13,7 @@ export const ROLE_LABELS = {
   [ROLES.HEAD_WARDEN]: 'Chief / Head Warden',
   [ROLES.SECURITY]: 'Security Guard (Gate)',
   [ROLES.ADMIN]: 'Super Administrator',
+  [ROLES.PARENT]: 'Parent / Guardian',
 };
 
 export const LEAVE_STATUSES = {

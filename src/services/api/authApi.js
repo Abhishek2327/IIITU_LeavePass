@@ -8,7 +8,7 @@ export const authApi = {
   /**
    * Student Login with Mobile & OTP
    */
-  async loginStudent(mobile, otp) {
+  async loginStudent(mobile, _otp) {
     await delay();
     const users = mockStorage.getUsers();
     // Match by mobile or return default student if testing

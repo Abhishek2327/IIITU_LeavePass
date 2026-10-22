@@ -3,7 +3,7 @@ import { PageHeader } from '../../components/layout/PageHeader';
 import { FormInput } from '../../components/forms/FormInput';
 import { Button } from '../../components/common/Button';
 import { useNotification } from '../../context/NotificationContext';
-import { Sliders, Save, Bell, Shield, Clock } from 'lucide-react';
+import { Save, Shield, Clock } from 'lucide-react';
 
 export const AdminSettings = () => {
   const { showToast } = useNotification();

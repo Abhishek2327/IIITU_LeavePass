@@ -306,6 +306,20 @@ export const Login = () => {
 
                 <button
                   type="button"
+                  onClick={() => handleDemoClick(ROLES.PARENT, '/parent/dashboard')}
+                  className="p-2 rounded-xl border border-teal-200 bg-teal-50/70 hover:bg-teal-100 text-left transition-all flex items-center gap-2"
+                >
+                  <div className="w-6 h-6 rounded-lg bg-teal-600 text-white flex items-center justify-center shrink-0">
+                    <UserCheck className="w-3.5 h-3.5" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-slate-900 truncate">Suresh (Parent)</p>
+                    <p className="text-[10px] text-teal-800">Verify OTP & tracking</p>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
                   onClick={() => handleDemoClick(ROLES.WARDEN, '/warden/dashboard')}
                   className="p-2 rounded-xl border border-orange-200 bg-orange-50/70 hover:bg-orange-100 text-left transition-all flex items-center gap-2"
                 >

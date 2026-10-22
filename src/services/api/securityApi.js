@@ -87,6 +87,21 @@ export const securityApi = {
     if (idx === -1) throw new Error('Application not found');
 
     const app = apps[idx];
+
+    // Lifecycle validation guards
+    if (app.status === LEAVE_STATUSES.EXIT_RECORDED || app.exitRecordedAt) {
+      throw new Error(`Exit has already been recorded for ${app.studentName}.`);
+    }
+    if (app.status === LEAVE_STATUSES.COMPLETED) {
+      throw new Error('This leave pass has already been used and completed.');
+    }
+    if (app.status === LEAVE_STATUSES.REJECTED) {
+      throw new Error('Cannot record exit: Leave application is rejected.');
+    }
+    if (app.status !== LEAVE_STATUSES.APPROVED) {
+      throw new Error(`Cannot record exit: Leave pass is not fully approved (Current: ${app.status}).`);
+    }
+
     const now = new Date().toISOString();
 
     app.status = LEAVE_STATUSES.EXIT_RECORDED;
@@ -124,6 +139,15 @@ export const securityApi = {
     if (idx === -1) throw new Error('Application not found');
 
     const app = apps[idx];
+
+    // Lifecycle validation guards
+    if (app.status === LEAVE_STATUSES.COMPLETED || app.returnRecordedAt) {
+      throw new Error(`Return has already been recorded for ${app.studentName}.`);
+    }
+    if (app.status !== LEAVE_STATUSES.EXIT_RECORDED && !app.exitRecordedAt) {
+      throw new Error('Cannot record return: Student has not logged an exit from campus yet.');
+    }
+
     const now = new Date().toISOString();
 
     app.status = LEAVE_STATUSES.COMPLETED;

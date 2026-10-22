@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { adminApi } from '../../services/api/adminApi';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { DataTable } from '../../components/tables/DataTable';
@@ -6,7 +6,7 @@ import { Button } from '../../components/common/Button';
 import { BaseModal } from '../../components/modals/BaseModal';
 import { FormInput } from '../../components/forms/FormInput';
 import { Select } from '../../components/forms/Select';
-import { Building2, Plus, Edit, Users, BedDouble } from 'lucide-react';
+import { Building2, Plus, Edit } from 'lucide-react';
 
 export const HostelsManage = () => {
   const [hostels, setHostels] = useState([]);
@@ -24,16 +24,23 @@ export const HostelsManage = () => {
     wardenName: 'Rajesh Kumar',
   });
 
-  const loadData = async () => {
-    setLoading(true);
-    const data = await adminApi.getHostels();
-    setHostels(data);
-    setLoading(false);
-  };
+  const loadData = useCallback(() => {
+    let ignore = false;
+    adminApi.getHostels().then((data) => {
+      if (!ignore) {
+        setHostels(data);
+        setLoading(false);
+      }
+    });
+    return () => {
+      ignore = true;
+    };
+  }, []);
 
   useEffect(() => {
-    loadData();
-  }, []);
+    const cleanup = loadData();
+    return () => cleanup?.();
+  }, [loadData]);
 
   const handleOpenAdd = () => {
     setEditingHostel(null);

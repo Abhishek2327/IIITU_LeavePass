@@ -7,9 +7,7 @@ import {
   TrendingUp,
   PieChart,
   CheckCircle,
-  XCircle,
   Clock,
-  Building,
 } from 'lucide-react';
 
 export const AdminReports = () => {
@@ -17,12 +15,16 @@ export const AdminReports = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const load = async () => {
-      const data = await adminApi.getReportsData();
-      setReports(data);
-      setLoading(false);
+    let ignore = false;
+    adminApi.getReportsData().then((data) => {
+      if (!ignore) {
+        setReports(data);
+        setLoading(false);
+      }
+    });
+    return () => {
+      ignore = true;
     };
-    load();
   }, []);
 
   if (loading || !reports) {

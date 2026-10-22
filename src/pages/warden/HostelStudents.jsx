@@ -4,7 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { DataTable } from '../../components/tables/DataTable';
 import { SearchBar } from '../../components/tables/SearchBar';
-import { Phone, Mail, Building, User } from 'lucide-react';
+import { Phone, Mail } from 'lucide-react';
 
 export const HostelStudents = () => {
   const { user } = useAuth();
@@ -13,12 +13,16 @@ export const HostelStudents = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const load = async () => {
-      const data = await wardenApi.getStudents(user?.hostelAssigned || 'All');
-      setStudents(data);
-      setLoading(false);
+    let ignore = false;
+    wardenApi.getStudents(user?.hostelAssigned || 'All').then((data) => {
+      if (!ignore) {
+        setStudents(data);
+        setLoading(false);
+      }
+    });
+    return () => {
+      ignore = true;
     };
-    load();
   }, [user]);
 
   const filtered = students.filter(

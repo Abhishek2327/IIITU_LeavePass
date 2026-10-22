@@ -6,9 +6,9 @@ import { DataTable } from '../../components/tables/DataTable';
 import { SearchBar } from '../../components/tables/SearchBar';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { Button } from '../../components/common/Button';
-import { formatDate, formatDateTime } from '../../utils/helpers';
+import { formatDateTime } from '../../utils/helpers';
 import { LEAVE_STATUSES } from '../../utils/constants';
-import { CalendarCheck, DoorOpen, ExternalLink } from 'lucide-react';
+import { CalendarCheck, DoorOpen } from 'lucide-react';
 
 export const ActiveLeaves = () => {
   const { applications } = useLeaves();

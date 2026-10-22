@@ -3,7 +3,7 @@ import { BaseModal } from './BaseModal';
 import { Button } from '../common/Button';
 import { FormInput } from '../forms/FormInput';
 import { Textarea } from '../forms/Textarea';
-import { Phone, ShieldCheck, CheckCircle2, MessageSquare, UserCheck } from 'lucide-react';
+import { Phone, ShieldCheck, CheckCircle2, MessageSquare } from 'lucide-react';
 
 export const ParentVerifyModal = ({
   isOpen,
@@ -14,7 +14,6 @@ export const ParentVerifyModal = ({
   const [method, setMethod] = useState('call'); // 'call' | 'otp'
   const [callNotes, setCallNotes] = useState('Spoke with parent/guardian. Confirmed purpose of leave and travel dates.');
   const [otpValue, setOtpValue] = useState('849201');
-  const [otpSent, setOtpSent] = useState(false);
   const [loading, setLoading] = useState(false);
 
   if (!application) return null;
@@ -98,7 +97,6 @@ export const ParentVerifyModal = ({
               type="button"
               onClick={() => {
                 setMethod('otp');
-                setOtpSent(true);
               }}
               className={`p-3.5 rounded-xl border text-left flex items-start gap-3 transition-all ${
                 method === 'otp'

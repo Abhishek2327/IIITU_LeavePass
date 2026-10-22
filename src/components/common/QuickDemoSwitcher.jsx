@@ -1,17 +1,17 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { ROLES, ROLE_LABELS } from '../../utils/constants';
-import { useNavigate, useLocation } from 'react-router-dom';
-import { Users, RotateCcw, ChevronUp, ChevronDown, ShieldCheck, Check } from 'lucide-react';
+import { ROLES } from '../../utils/constants';
+import { useNavigate } from 'react-router-dom';
+import { Users, RotateCcw, ChevronUp, ChevronDown, Check } from 'lucide-react';
 
 export const QuickDemoSwitcher = () => {
   const { user, role, quickSwitchRole, resetAllData } = useAuth();
   const [collapsed, setCollapsed] = useState(false);
   const navigate = useNavigate();
-  const location = useLocation();
 
   const personas = [
     { role: ROLES.STUDENT, name: 'Aarav Sharma (Student)', path: '/student/dashboard', color: 'hover:border-blue-400' },
+    { role: ROLES.PARENT, name: 'Suresh Sharma (Parent)', path: '/parent/dashboard', color: 'hover:border-teal-400' },
     { role: ROLES.WARDEN, name: 'Rajesh Kumar (Warden)', path: '/warden/dashboard', color: 'hover:border-amber-400' },
     { role: ROLES.HEAD_WARDEN, name: 'Dr. Sunita Verma (Head Warden)', path: '/head-warden/dashboard', color: 'hover:border-purple-400' },
     { role: ROLES.SECURITY, name: 'Vikram Singh (Security Guard)', path: '/security/dashboard', color: 'hover:border-emerald-400' },

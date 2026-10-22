@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { adminApi } from '../../services/api/adminApi';
 import { HOSTELS } from '../../utils/constants';
 import { PageHeader } from '../../components/layout/PageHeader';
@@ -8,7 +8,7 @@ import { Select } from '../../components/forms/Select';
 import { Button } from '../../components/common/Button';
 import { BaseModal } from '../../components/modals/BaseModal';
 import { FormInput } from '../../components/forms/FormInput';
-import { UserPlus, Edit, Eye, UserX, UserCheck, Phone, Mail } from 'lucide-react';
+import { UserPlus, Edit, Eye, UserX, UserCheck } from 'lucide-react';
 
 export const StudentsManage = () => {
   const [students, setStudents] = useState([]);
@@ -34,16 +34,23 @@ export const StudentsManage = () => {
     year: '3rd Year',
   });
 
-  const loadData = async () => {
-    setLoading(true);
-    const data = await adminApi.getUsers('student');
-    setStudents(data);
-    setLoading(false);
-  };
+  const loadData = useCallback(() => {
+    let ignore = false;
+    adminApi.getUsers('student').then((data) => {
+      if (!ignore) {
+        setStudents(data);
+        setLoading(false);
+      }
+    });
+    return () => {
+      ignore = true;
+    };
+  }, []);
 
   useEffect(() => {
-    loadData();
-  }, []);
+    const cleanup = loadData();
+    return () => cleanup?.();
+  }, [loadData]);
 
   const handleOpenAdd = () => {
     setModalMode('add');

@@ -10,15 +10,12 @@ import { Button } from '../../components/common/Button';
 import { formatDate } from '../../utils/helpers';
 import { LEAVE_STATUSES } from '../../utils/constants';
 import {
-  FileText,
   PhoneCall,
   CheckCircle,
   XCircle,
   Users,
   Clock,
   ArrowRight,
-  ShieldCheck,
-  Building,
 } from 'lucide-react';
 
 export const WardenDashboard = () => {

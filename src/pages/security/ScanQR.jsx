@@ -5,7 +5,6 @@ import { securityApi } from '../../services/api/securityApi';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { Button } from '../../components/common/Button';
 import { FormInput } from '../../components/forms/FormInput';
-import { StatusBadge } from '../../components/common/StatusBadge';
 import { formatDate, formatDateTime } from '../../utils/helpers';
 import {
   ScanLine,
@@ -14,10 +13,6 @@ import {
   XCircle,
   AlertTriangle,
   DoorOpen,
-  MapPin,
-  Building2,
-  Calendar,
-  Sparkles,
   KeyRound,
   RotateCcw,
 } from 'lucide-react';

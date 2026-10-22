@@ -3,7 +3,6 @@ import { useLeaves } from '../../context/LeaveContext';
 import { useAuth } from '../../context/AuthContext';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { Button } from '../../components/common/Button';
-import { StatusBadge } from '../../components/common/StatusBadge';
 import { LeaveTimeline } from '../../components/leave/LeaveTimeline';
 import { RejectRemarksModal } from '../../components/modals/RejectRemarksModal';
 import { BaseModal } from '../../components/modals/BaseModal';
@@ -14,13 +13,8 @@ import {
   CheckCircle2,
   XCircle,
   ShieldCheck,
-  Phone,
   UserCheck,
-  Calendar,
   MapPin,
-  Clock,
-  Sparkles,
-  QrCode,
 } from 'lucide-react';
 
 export const FinalApprovals = () => {

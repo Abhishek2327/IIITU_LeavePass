@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useLeaves } from '../../context/LeaveContext';
@@ -9,7 +9,7 @@ import { Select } from '../../components/forms/Select';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { Button } from '../../components/common/Button';
 import { formatDate } from '../../utils/helpers';
-import { PlusCircle, Eye, Calendar, QrCode } from 'lucide-react';
+import { PlusCircle, Eye, QrCode } from 'lucide-react';
 
 export const MyApplications = () => {
   const { user } = useAuth();

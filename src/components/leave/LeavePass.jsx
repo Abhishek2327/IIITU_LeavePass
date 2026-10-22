@@ -1,8 +1,7 @@
 import React from 'react';
-import { formatDate, formatDateTime } from '../../utils/helpers';
-import { StatusBadge } from '../common/StatusBadge';
+import { formatDate } from '../../utils/helpers';
 import { Button } from '../common/Button';
-import { ShieldCheck, Printer, Download, Clock, MapPin, Building2, Calendar, AlertCircle } from 'lucide-react';
+import { ShieldCheck, Printer, MapPin, Building2, AlertCircle } from 'lucide-react';
 
 export const LeavePass = ({ application }) => {
   if (!application) return null;

@@ -13,7 +13,7 @@ import { BaseModal } from '../../components/modals/BaseModal';
 import { LeaveTimeline } from '../../components/leave/LeaveTimeline';
 import { formatDate } from '../../utils/helpers';
 import { LEAVE_STATUSES } from '../../utils/constants';
-import { Check, X, PhoneCall, Eye, ShieldCheck, CheckCircle2 } from 'lucide-react';
+import { Check, X, PhoneCall, Eye } from 'lucide-react';
 
 export const LeaveRequests = () => {
   const { applications, verifyParent, approveByWarden, rejectApplication } = useLeaves();

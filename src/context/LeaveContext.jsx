@@ -11,26 +11,30 @@ export const LeaveProvider = ({ children }) => {
   const [loading, setLoading] = useState(false);
   const { showToast } = useNotification();
 
-  const fetchApplications = useCallback(async (filters = {}) => {
-    try {
-      const data = await leaveApi.getApplications(filters);
-      setApplications(data);
-      return data;
-    } catch (err) {
-      console.error('Error fetching applications:', err);
-    }
+  const fetchApplications = useCallback((filters = {}) => {
+    let ignore = false;
+    leaveApi.getApplications(filters)
+      .then((data) => {
+        if (!ignore) setApplications(data);
+      })
+      .catch((err) => {
+        if (!ignore) console.error('Error fetching applications:', err);
+      });
+    return () => {
+      ignore = true;
+    };
   }, []);
 
   // Subscribe to storage update events
   useEffect(() => {
-    fetchApplications();
-
+    const cleanup = fetchApplications();
     const handleUpdate = () => {
       fetchApplications();
     };
 
     window.addEventListener('lam_storage_change', handleUpdate);
     return () => {
+      cleanup?.();
       window.removeEventListener('lam_storage_change', handleUpdate);
     };
   }, [fetchApplications]);
@@ -117,7 +121,7 @@ export const LeaveProvider = ({ children }) => {
           spread: 70,
           origin: { y: 0.6 },
         });
-      } catch (e) {
+      } catch {
         // ignore if not supported
       }
 

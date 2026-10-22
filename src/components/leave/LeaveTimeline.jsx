@@ -1,5 +1,5 @@
 import React from 'react';
-import { Check, Clock, XCircle, AlertCircle, QrCode, Shield, ArrowRight } from 'lucide-react';
+import { Check, Clock, XCircle } from 'lucide-react';
 import { formatDateTime } from '../../utils/helpers';
 import { LEAVE_STATUSES } from '../../utils/constants';
 
@@ -122,7 +122,7 @@ export const LeaveTimeline = ({ application }) => {
       </div>
 
       <div className="relative pl-6 space-y-6 before:absolute before:left-3.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200">
-        {stages.map((stage, idx) => {
+        {stages.map((stage, _idx) => {
           let icon = <div className="w-2 h-2 rounded-full bg-slate-300" />;
           let iconBg = 'bg-slate-100 border-slate-300 text-slate-400';
           let textColor = 'text-slate-500';

@@ -9,16 +9,12 @@ import { LeavePass } from '../../components/leave/LeavePass';
 import { formatDate, formatDateTime } from '../../utils/helpers';
 import {
   ArrowLeft,
-  Calendar,
-  Clock,
   MapPin,
   Building2,
   Phone,
   User,
   ShieldCheck,
-  FileCheck,
   QrCode,
-  Printer,
 } from 'lucide-react';
 
 export const ApplicationDetail = () => {
@@ -29,20 +25,25 @@ export const ApplicationDetail = () => {
   const [activeView, setActiveView] = useState('timeline'); // 'timeline' | 'pass'
 
   useEffect(() => {
-    const load = async () => {
-      try {
-        const app = await leaveApi.getApplicationById(id);
-        setApplication(app);
-        if (app?.leaveToken) {
-          setActiveView('pass');
+    let ignore = false;
+    leaveApi.getApplicationById(id)
+      .then((app) => {
+        if (!ignore) {
+          setApplication(app);
+          if (app?.leaveToken) {
+            setActiveView('pass');
+          }
         }
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
+      })
+      .catch((err) => {
+        if (!ignore) console.error(err);
+      })
+      .finally(() => {
+        if (!ignore) setLoading(false);
+      });
+    return () => {
+      ignore = true;
     };
-    load();
   }, [id]);
 
   if (loading) {

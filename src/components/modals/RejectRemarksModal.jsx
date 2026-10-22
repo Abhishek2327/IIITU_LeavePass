@@ -9,7 +9,7 @@ export const RejectRemarksModal = ({
   onClose,
   onConfirm,
   application,
-  role = 'Warden',
+  _role = 'Warden',
 }) => {
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');

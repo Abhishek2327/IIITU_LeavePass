@@ -6,7 +6,7 @@ import { Button } from '../../components/common/Button';
 import { ParentVerifyModal } from '../../components/modals/ParentVerifyModal';
 import { formatDate } from '../../utils/helpers';
 import { LEAVE_STATUSES } from '../../utils/constants';
-import { Phone, PhoneCall, ShieldCheck, Check } from 'lucide-react';
+import { Phone, PhoneCall } from 'lucide-react';
 
 export const ParentVerification = () => {
   const { applications, verifyParent } = useLeaves();

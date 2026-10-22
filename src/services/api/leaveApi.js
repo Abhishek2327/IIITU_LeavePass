@@ -107,6 +107,10 @@ export const leaveApi = {
     if (idx === -1) throw new Error('Application not found');
 
     const app = apps[idx];
+    if (app.status === LEAVE_STATUSES.REJECTED) {
+      throw new Error('Cannot verify parent consent on an already rejected application.');
+    }
+
     app.status = LEAVE_STATUSES.PARENT_VERIFIED;
     app.parentVerifiedAt = new Date().toISOString();
     app.parentVerificationMethod = method;
@@ -143,6 +147,13 @@ export const leaveApi = {
     if (idx === -1) throw new Error('Application not found');
 
     const app = apps[idx];
+    if (app.status === LEAVE_STATUSES.REJECTED) {
+      throw new Error('Cannot approve a rejected application.');
+    }
+    if (!app.parentVerifiedAt && app.status === LEAVE_STATUSES.PENDING_PARENT) {
+      throw new Error('Parent verification must be completed before Warden recommendation.');
+    }
+
     app.status = LEAVE_STATUSES.PENDING_HEAD_WARDEN;
     app.wardenApprovedAt = new Date().toISOString();
     app.wardenApprovedBy = approvedBy;
@@ -178,6 +189,13 @@ export const leaveApi = {
     if (idx === -1) throw new Error('Application not found');
 
     const app = apps[idx];
+    if (app.status === LEAVE_STATUSES.REJECTED) {
+      throw new Error('Cannot approve a rejected application.');
+    }
+    if (app.status !== LEAVE_STATUSES.PENDING_HEAD_WARDEN && !app.wardenApprovedAt) {
+      throw new Error('Warden recommendation is required prior to final Head Warden approval.');
+    }
+
     const token = generateLeaveToken();
     const now = new Date().toISOString();
 
@@ -223,6 +241,12 @@ export const leaveApi = {
     if (idx === -1) throw new Error('Application not found');
 
     const app = apps[idx];
+    if (app.status === LEAVE_STATUSES.COMPLETED) {
+      throw new Error('Cannot reject an already completed leave cycle.');
+    }
+    if (app.status === LEAVE_STATUSES.EXIT_RECORDED) {
+      throw new Error('Cannot reject application while student is already off campus.');
+    }
     const now = new Date().toISOString();
 
     app.status = LEAVE_STATUSES.REJECTED;

@@ -6,9 +6,9 @@ import { SearchBar } from '../../components/tables/SearchBar';
 import { Select } from '../../components/forms/Select';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { Button } from '../../components/common/Button';
-import { formatDate, formatDateTime } from '../../utils/helpers';
+import { formatDate } from '../../utils/helpers';
 import { HOSTELS } from '../../utils/constants';
-import { Download, FileSpreadsheet } from 'lucide-react';
+import { Download } from 'lucide-react';
 
 export const LeaveRecords = () => {
   const { applications } = useLeaves();

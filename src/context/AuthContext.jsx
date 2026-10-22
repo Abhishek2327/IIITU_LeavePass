@@ -2,7 +2,6 @@ import React, { createContext, useContext, useState, useEffect } from 'react';
 import { authApi } from '../services/api/authApi';
 import { mockStorage } from '../services/mockStorage';
 import { useNotification } from './NotificationContext';
-import { ROLES } from '../utils/constants';
 
 const AuthContext = createContext(null);
 

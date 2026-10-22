@@ -1,7 +1,7 @@
 import React from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { PageHeader } from '../../components/layout/PageHeader';
-import { User, Phone, Mail, Building2, GraduationCap, ShieldCheck } from 'lucide-react';
+import { Phone, Mail, Building2, GraduationCap, ShieldCheck } from 'lucide-react';
 
 export const StudentProfile = () => {
   const { user } = useAuth();

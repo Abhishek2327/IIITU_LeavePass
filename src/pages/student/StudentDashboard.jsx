@@ -15,7 +15,6 @@ import {
   QrCode,
   PlusCircle,
   ArrowRight,
-  ShieldCheck,
   Calendar,
   MapPin,
 } from 'lucide-react';
@@ -28,17 +27,17 @@ export const StudentDashboard = () => {
     recentApplications: [],
     activeLeave: null,
   });
-  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const load = async () => {
-      if (user?.studentId) {
-        const res = await studentApi.getDashboardSummary(user.studentId);
-        setData(res);
-      }
-      setLoading(false);
+    let ignore = false;
+    if (user?.studentId) {
+      studentApi.getDashboardSummary(user.studentId).then((res) => {
+        if (!ignore) setData(res);
+      });
+    }
+    return () => {
+      ignore = true;
     };
-    load();
   }, [user]);
 
   const { stats, recentApplications, activeLeave } = data;

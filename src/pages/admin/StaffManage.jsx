@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useLocation } from 'react-router-dom';
 import { adminApi } from '../../services/api/adminApi';
 import { HOSTELS, ROLES } from '../../utils/constants';
@@ -9,7 +9,7 @@ import { Button } from '../../components/common/Button';
 import { BaseModal } from '../../components/modals/BaseModal';
 import { FormInput } from '../../components/forms/FormInput';
 import { Select } from '../../components/forms/Select';
-import { UserPlus, Edit, UserX, UserCheck, ShieldCheck, Building } from 'lucide-react';
+import { UserPlus, Edit, UserX, UserCheck } from 'lucide-react';
 
 export const StaffManage = ({ defaultCategory = 'warden' }) => {
   const location = useLocation();
@@ -31,21 +31,28 @@ export const StaffManage = ({ defaultCategory = 'warden' }) => {
     designation: isSecurity ? 'Gate Security Officer' : 'Resident Hostel Warden',
   });
 
-  const loadData = async () => {
-    setLoading(true);
-    const users = await adminApi.getUsers();
-    const filtered = users.filter((u) =>
-      isSecurity
-        ? u.role === ROLES.SECURITY
-        : u.role === ROLES.WARDEN || u.role === ROLES.HEAD_WARDEN
-    );
-    setStaffList(filtered);
-    setLoading(false);
-  };
+  const loadData = useCallback(() => {
+    let ignore = false;
+    adminApi.getUsers().then((users) => {
+      if (!ignore) {
+        const filtered = users.filter((u) =>
+          isSecurity
+            ? u.role === ROLES.SECURITY
+            : u.role === ROLES.WARDEN || u.role === ROLES.HEAD_WARDEN
+        );
+        setStaffList(filtered);
+        setLoading(false);
+      }
+    });
+    return () => {
+      ignore = true;
+    };
+  }, [isSecurity]);
 
   useEffect(() => {
-    loadData();
-  }, [isSecurity]);
+    const cleanup = loadData();
+    return () => cleanup?.();
+  }, [loadData]);
 
   const handleOpenAdd = () => {
     setEditingStaff(null);

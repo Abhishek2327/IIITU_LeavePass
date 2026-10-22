@@ -4,7 +4,6 @@ import { PageHeader } from '../../components/layout/PageHeader';
 import { DataTable } from '../../components/tables/DataTable';
 import { formatDate } from '../../utils/helpers';
 import { LEAVE_STATUSES } from '../../utils/constants';
-import { AlertCircle } from 'lucide-react';
 
 export const RejectedLeaves = () => {
   const { applications } = useLeaves();

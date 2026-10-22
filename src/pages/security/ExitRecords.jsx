@@ -3,8 +3,7 @@ import { useLeaves } from '../../context/LeaveContext';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { DataTable } from '../../components/tables/DataTable';
 import { StatusBadge } from '../../components/common/StatusBadge';
-import { formatDate, formatDateTime } from '../../utils/helpers';
-import { DoorOpen } from 'lucide-react';
+import { formatDateTime } from '../../utils/helpers';
 
 export const ExitRecords = () => {
   const { applications } = useLeaves();

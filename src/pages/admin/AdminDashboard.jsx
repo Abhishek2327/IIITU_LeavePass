@@ -12,11 +12,8 @@ import {
   Building2,
   Lock,
   ClipboardList,
-  BarChart3,
-  History,
   DoorOpen,
   ArrowRight,
-  TrendingUp,
   Activity,
 } from 'lucide-react';
 
@@ -33,11 +30,13 @@ export const AdminDashboard = () => {
   });
 
   useEffect(() => {
-    const load = async () => {
-      const res = await adminApi.getDashboardStats();
-      setStats(res);
+    let ignore = false;
+    adminApi.getDashboardStats().then((res) => {
+      if (!ignore) setStats(res);
+    });
+    return () => {
+      ignore = true;
     };
-    load();
   }, []);
 
   return (

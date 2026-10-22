@@ -2,19 +2,23 @@ import React, { useState, useEffect } from 'react';
 import { adminApi } from '../../services/api/adminApi';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { DashboardCard } from '../../components/common/DashboardCard';
-import { BarChart3, TrendingUp, ShieldCheck, AlertCircle, PieChart } from 'lucide-react';
+import { BarChart3, TrendingUp, ShieldCheck, PieChart } from 'lucide-react';
 
 export const HeadWardenReports = () => {
   const [reports, setReports] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const load = async () => {
-      const data = await adminApi.getReportsData();
-      setReports(data);
-      setLoading(false);
+    let ignore = false;
+    adminApi.getReportsData().then((data) => {
+      if (!ignore) {
+        setReports(data);
+        setLoading(false);
+      }
+    });
+    return () => {
+      ignore = true;
     };
-    load();
   }, []);
 
   if (loading || !reports) {

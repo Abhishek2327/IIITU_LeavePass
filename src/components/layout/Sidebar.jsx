@@ -26,6 +26,7 @@ import {
   CalendarCheck,
   History,
   DoorOpen,
+  Bell,
 } from 'lucide-react';
 
 export const Sidebar = ({ isOpen, onClose }) => {
@@ -89,6 +90,15 @@ export const Sidebar = ({ isOpen, onClose }) => {
           { to: '/admin/reports', label: 'System Reports', icon: BarChart3 },
           { to: '/admin/audit', label: 'Audit Logs', icon: History },
           { to: '/admin/settings', label: 'Settings', icon: Sliders },
+        ];
+      case ROLES.PARENT:
+        return [
+          { to: '/parent/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+          { to: '/parent/verification-requests', label: 'Leave Verification', icon: ShieldCheck },
+          { to: '/parent/movement-history', label: 'Student Movement History', icon: History },
+          { to: '/parent/active-leaves', label: 'Active Leaves', icon: DoorOpen },
+          { to: '/parent/notifications', label: 'Notifications', icon: Bell },
+          { to: '/parent/profile', label: 'Profile', icon: User },
         ];
       default:
         return [];

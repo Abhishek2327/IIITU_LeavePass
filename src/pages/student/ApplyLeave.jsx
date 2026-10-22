@@ -11,7 +11,6 @@ import { Button } from '../../components/common/Button';
 import {
   User,
   Calendar,
-  Clock,
   MapPin,
   Phone,
   FileText,

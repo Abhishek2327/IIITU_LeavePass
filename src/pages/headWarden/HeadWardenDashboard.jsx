@@ -4,7 +4,6 @@ import { useAuth } from '../../context/AuthContext';
 import { useLeaves } from '../../context/LeaveContext';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { DashboardCard } from '../../components/common/DashboardCard';
-import { StatusBadge } from '../../components/common/StatusBadge';
 import { Button } from '../../components/common/Button';
 import { formatDate } from '../../utils/helpers';
 import { LEAVE_STATUSES } from '../../utils/constants';
@@ -12,10 +11,7 @@ import {
   CheckSquare,
   CheckCircle,
   XCircle,
-  Clock,
   ArrowRight,
-  ShieldCheck,
-  Building2,
   Users,
 } from 'lucide-react';
 

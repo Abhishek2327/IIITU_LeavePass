@@ -52,6 +52,15 @@ import { AdminReports } from '../pages/admin/AdminReports';
 import { AuditLogs } from '../pages/admin/AuditLogs';
 import { AdminSettings } from '../pages/admin/AdminSettings';
 
+// Parent Pages
+import { ParentDashboard } from '../pages/parent/ParentDashboard';
+import { LeaveVerificationRequests } from '../pages/parent/LeaveVerificationRequests';
+import { ParentVerificationDetail } from '../pages/parent/ParentVerificationDetail';
+import { StudentMovementHistory } from '../pages/parent/StudentMovementHistory';
+import { ParentActiveLeaves } from '../pages/parent/ParentActiveLeaves';
+import { ParentNotifications } from '../pages/parent/ParentNotifications';
+import { ParentProfile } from '../pages/parent/ParentProfile';
+
 export const AppRouter = () => {
   const { role, isAuthenticated } = useAuth();
 
@@ -69,6 +78,8 @@ export const AppRouter = () => {
         return '/security/dashboard';
       case ROLES.ADMIN:
         return '/admin/dashboard';
+      case ROLES.PARENT:
+        return '/parent/dashboard';
       default:
         return '/login';
     }
@@ -387,6 +398,64 @@ export const AppRouter = () => {
           element={
             <ProtectedRoute allowedRoles={[ROLES.ADMIN]}>
               <AdminSettings />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Parent Module */}
+        <Route
+          path="/parent/dashboard"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.PARENT]}>
+              <ParentDashboard />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/parent/verification-requests"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.PARENT]}>
+              <LeaveVerificationRequests />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/parent/verification-requests/:id"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.PARENT]}>
+              <ParentVerificationDetail />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/parent/movement-history"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.PARENT]}>
+              <StudentMovementHistory />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/parent/active-leaves"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.PARENT]}>
+              <ParentActiveLeaves />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/parent/notifications"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.PARENT]}>
+              <ParentNotifications />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/parent/profile"
+          element={
+            <ProtectedRoute allowedRoles={[ROLES.PARENT]}>
+              <ParentProfile />
             </ProtectedRoute>
           }
         />

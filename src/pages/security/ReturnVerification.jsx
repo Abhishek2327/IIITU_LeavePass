@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useLeaves } from '../../context/LeaveContext';
 import { useAuth } from '../../context/AuthContext';
@@ -12,10 +12,7 @@ import {
   CalendarCheck,
   Search,
   CheckCircle2,
-  Clock,
-  MapPin,
   Building2,
-  AlertTriangle,
 } from 'lucide-react';
 
 export const ReturnVerification = () => {
@@ -27,6 +24,7 @@ export const ReturnVerification = () => {
 
   const [tokenSearch, setTokenSearch] = useState(initialToken);
   const [selectedApp, setSelectedApp] = useState(null);
+  const [lastMatchedToken, setLastMatchedToken] = useState('');
   const [remarks, setRemarks] = useState('Returned on schedule. Checked into hostel premises.');
   const [loading, setLoading] = useState(false);
   const [completedSuccess, setCompletedSuccess] = useState(false);
@@ -34,16 +32,17 @@ export const ReturnVerification = () => {
   // Filter students who are outside (Exit Recorded)
   const outsideList = applications.filter((a) => a.status === LEAVE_STATUSES.EXIT_RECORDED);
 
-  useEffect(() => {
-    if (initialToken) {
-      const match = applications.find(
-        (a) =>
-          a.leaveToken?.toUpperCase() === initialToken.toUpperCase() ||
-          a.id?.toUpperCase() === initialToken.toUpperCase()
-      );
-      if (match) setSelectedApp(match);
+  if (initialToken && lastMatchedToken !== initialToken && applications.length > 0) {
+    const match = applications.find(
+      (a) =>
+        a.leaveToken?.toUpperCase() === initialToken.toUpperCase() ||
+        a.id?.toUpperCase() === initialToken.toUpperCase()
+    );
+    if (match) {
+      setLastMatchedToken(initialToken);
+      setSelectedApp(match);
     }
-  }, [initialToken, applications]);
+  }
 
   const handleSearch = (e) => {
     e.preventDefault();

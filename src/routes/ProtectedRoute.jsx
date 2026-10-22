@@ -19,6 +19,7 @@ export const ProtectedRoute = ({ allowedRoles = [], children }) => {
       [ROLES.HEAD_WARDEN]: '/head-warden/dashboard',
       [ROLES.SECURITY]: '/security/dashboard',
       [ROLES.ADMIN]: '/admin/dashboard',
+      [ROLES.PARENT]: '/parent/dashboard',
     };
 
     return <Navigate to={defaultDashboards[role] || '/login'} replace />;

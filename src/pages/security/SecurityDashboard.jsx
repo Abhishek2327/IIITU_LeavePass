@@ -15,7 +15,6 @@ import {
   ShieldCheck,
   AlertTriangle,
   ArrowRight,
-  ShieldAlert,
 } from 'lucide-react';
 
 export const SecurityDashboard = () => {

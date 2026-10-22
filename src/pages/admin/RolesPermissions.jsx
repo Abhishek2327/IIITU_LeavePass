@@ -1,25 +1,29 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { adminApi } from '../../services/api/adminApi';
 import { PageHeader } from '../../components/layout/PageHeader';
-import { Button } from '../../components/common/Button';
-import { ShieldCheck, Check, X, RotateCcw } from 'lucide-react';
+import { Check, X } from 'lucide-react';
 import { useNotification } from '../../context/NotificationContext';
 
 export const RolesPermissions = () => {
   const [permissions, setPermissions] = useState([]);
-  const [loading, setLoading] = useState(true);
   const { showToast } = useNotification();
 
-  const loadData = async () => {
-    setLoading(true);
-    const data = await adminApi.getPermissions();
-    setPermissions(data);
-    setLoading(false);
-  };
+  const loadData = useCallback(() => {
+    let ignore = false;
+    adminApi.getPermissions().then((data) => {
+      if (!ignore) {
+        setPermissions(data);
+      }
+    });
+    return () => {
+      ignore = true;
+    };
+  }, []);
 
   useEffect(() => {
-    loadData();
-  }, []);
+    const cleanup = loadData();
+    return () => cleanup?.();
+  }, [loadData]);
 
   const handleToggle = async (permId, roleKey, currentValue) => {
     await adminApi.updatePermission(permId, roleKey, !currentValue);
@@ -36,6 +40,7 @@ export const RolesPermissions = () => {
 
   const roles = [
     { key: 'student', label: 'Student' },
+    { key: 'parent', label: 'Parent / Guardian' },
     { key: 'warden', label: 'Hostel Warden' },
     { key: 'head_warden', label: 'Head Warden' },
     { key: 'security', label: 'Security Guard' },
@@ -46,7 +51,7 @@ export const RolesPermissions = () => {
     <div className="space-y-6">
       <PageHeader
         title="Role-Based Access Control (RBAC) Matrix"
-        subtitle="Manage granular permission rights across all 5 user personas in real-time"
+        subtitle="Manage granular permission rights across all 6 user personas in real-time"
         badge={
           <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200">
             Live Policy Engine

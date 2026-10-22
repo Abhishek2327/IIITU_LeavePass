@@ -1,33 +1,36 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { adminApi } from '../../services/api/adminApi';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { DataTable } from '../../components/tables/DataTable';
 import { SearchBar } from '../../components/tables/SearchBar';
 import { formatDateTime } from '../../utils/helpers';
-import { History, Shield, CheckCircle, Smartphone } from 'lucide-react';
 
 export const AuditLogs = () => {
   const [logs, setLogs] = useState([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
 
-  const loadData = async () => {
-    setLoading(true);
-    const data = await adminApi.getAuditLogs();
-    setLogs(data);
-    setLoading(false);
-  };
+  const loadData = useCallback(() => {
+    let ignore = false;
+    adminApi.getAuditLogs().then((data) => {
+      if (!ignore) {
+        setLogs(data);
+        setLoading(false);
+      }
+    });
+    return () => {
+      ignore = true;
+    };
+  }, []);
 
   useEffect(() => {
-    loadData();
-
-    // Listen to storage update events so every new action adds immediately to audit logs
-    const handleUpdate = () => {
-      loadData();
+    const cleanup = loadData();
+    window.addEventListener('lam_storage_change', loadData);
+    return () => {
+      cleanup?.();
+      window.removeEventListener('lam_storage_change', loadData);
     };
-    window.addEventListener('lam_storage_change', handleUpdate);
-    return () => window.removeEventListener('lam_storage_change', handleUpdate);
-  }, []);
+  }, [loadData]);
 
   const filtered = logs.filter(
     (l) =>

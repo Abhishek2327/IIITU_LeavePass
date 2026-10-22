@@ -1,0 +1,63 @@
+import express from 'express';
+import cors from 'cors';
+import mongoose from 'mongoose';
+import healthRoutes from './routes/health.routes.js';
+import { notFound } from './middleware/notFound.js';
+import { errorHandler } from './middleware/errorHandler.js';
+
+const app = express();
+
+// ============================================================================
+// Security & Request Parsing Middleware
+// ============================================================================
+const clientUrl = process.env.CLIENT_URL || 'http://localhost:5173';
+const allowedOrigins = [clientUrl, 'http://localhost:5173', 'http://127.0.0.1:5173'];
+
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      // Allow requests with no origin (e.g. mobile apps, curl, server-to-server)
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error(`CORS policy violation: origin ${origin} is not allowed`));
+    },
+    credentials: true,
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
+  })
+);
+
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
+// ============================================================================
+// Database Connectivity Guard for Normal Application Routes
+// Prevents processing non-health API requests if MongoDB is offline.
+// ============================================================================
+app.use((req, res, next) => {
+  if (req.path === '/api/health' || req.path === '/health') {
+    return next();
+  }
+  if (mongoose.connection.readyState !== 1) {
+    return res.status(503).json({
+      status: 'error',
+      message: 'Database is currently unavailable. Normal requests cannot be processed.',
+    });
+  }
+  next();
+});
+
+// ============================================================================
+// API Route Registrations
+// ============================================================================
+app.use('/api/health', healthRoutes);
+app.use('/health', healthRoutes);
+
+// ============================================================================
+// Fallback & Centralized Error Handling
+// ============================================================================
+app.use(notFound);
+app.use(errorHandler);
+
+export default app;

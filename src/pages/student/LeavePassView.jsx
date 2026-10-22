@@ -6,7 +6,7 @@ import { LEAVE_STATUSES } from '../../utils/constants';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { LeavePass } from '../../components/leave/LeavePass';
 import { EmptyState } from '../../components/common/EmptyState';
-import { QrCode, PlusCircle } from 'lucide-react';
+import { QrCode } from 'lucide-react';
 
 export const LeavePassView = () => {
   const { user } = useAuth();
