@@ -34,8 +34,8 @@ export const Login = () => {
 
   // Staff state
   const [staffRole, setStaffRole] = useState(ROLES.WARDEN);
-  const [email, setEmail] = useState('warden.abh@iiitu.ac.in');
-  const [password, setPassword] = useState('password123');
+  const [email, setEmail] = useState('warden.abh@college.edu');
+  const [password, setPassword] = useState('DevPass@2026!');
   const [staffLoading, setStaffLoading] = useState(false);
 
   const from = location.state?.from?.pathname;
@@ -46,8 +46,8 @@ export const Login = () => {
     try {
       await loginStudent(mobile, otp);
       navigate(from || '/student/dashboard');
-    } catch (err) {
-      console.error(err);
+    } catch {
+      // Toast handled by AuthContext
     } finally {
       setStudentLoading(false);
     }
@@ -57,24 +57,33 @@ export const Login = () => {
     e.preventDefault();
     setStaffLoading(true);
     try {
-      await loginStaff(email, password, staffRole);
+      const loggedUser = await loginStaff(email, password, staffRole);
+      const actualRole = loggedUser?.role || staffRole;
       const destinations = {
+        [ROLES.STUDENT]: '/student/dashboard',
+        [ROLES.PARENT]: '/parent/dashboard',
         [ROLES.WARDEN]: '/warden/dashboard',
         [ROLES.HEAD_WARDEN]: '/head-warden/dashboard',
         [ROLES.SECURITY]: '/security/dashboard',
         [ROLES.ADMIN]: '/admin/dashboard',
       };
-      navigate(from || destinations[staffRole] || '/');
-    } catch (err) {
-      console.error(err);
+      navigate(from || destinations[actualRole] || '/');
+    } catch {
+      // Toast handled by AuthContext
     } finally {
       setStaffLoading(false);
     }
   };
 
   const handleDemoClick = async (role, destination) => {
-    await quickSwitchRole(role);
-    navigate(destination);
+    try {
+      const switched = await quickSwitchRole(role);
+      if (switched) {
+        navigate(destination);
+      }
+    } catch {
+      // Toast handled by AuthContext
+    }
   };
 
   return (
@@ -225,14 +234,18 @@ export const Login = () => {
                   onChange={(e) => {
                     setStaffRole(e.target.value);
                     const roleMails = {
-                      [ROLES.WARDEN]: 'warden.abh@iiitu.ac.in',
-                      [ROLES.HEAD_WARDEN]: 'chiefwarden@iiitu.ac.in',
-                      [ROLES.SECURITY]: 'guard.gate1@iiitu.ac.in',
-                      [ROLES.ADMIN]: 'admin@iiitu.ac.in',
+                      [ROLES.STUDENT]: 'aarav.sharma@college.edu',
+                      [ROLES.PARENT]: 'suresh.sharma@parent.college.edu',
+                      [ROLES.WARDEN]: 'warden.abh@college.edu',
+                      [ROLES.HEAD_WARDEN]: 'chiefwarden@college.edu',
+                      [ROLES.SECURITY]: 'guard.gate1@college.edu',
+                      [ROLES.ADMIN]: 'admin@college.edu',
                     };
-                    setEmail(roleMails[e.target.value] || 'admin@iiitu.ac.in');
+                    setEmail(roleMails[e.target.value] || 'admin@college.edu');
                   }}
                   options={[
+                    { value: ROLES.STUDENT, label: 'Student (Aarav Sharma)' },
+                    { value: ROLES.PARENT, label: 'Parent / Guardian (Suresh Sharma)' },
                     { value: ROLES.WARDEN, label: 'Hostel Warden / Attendant' },
                     { value: ROLES.HEAD_WARDEN, label: 'Chief / Head Warden' },
                     { value: ROLES.SECURITY, label: 'Gate Security Guard' },
@@ -245,7 +258,7 @@ export const Login = () => {
                   name="email"
                   type="text"
                   required
-                  placeholder="name@iiitu.ac.in"
+                  placeholder="name@college.edu"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   icon={UserCheck}
@@ -260,7 +273,7 @@ export const Login = () => {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   icon={Lock}
-                  hint="Demo: password123"
+                  hint="Dev Password: DevPass@2026!"
                 />
 
                 <div className="pt-2">

@@ -1,4 +1,7 @@
 import http from 'http';
+import net from 'net';
+import fs from 'fs';
+import { spawn } from 'child_process';
 import mongoose from 'mongoose';
 import app from './src/app.js';
 import { connectDB, disconnectDB, getDatabaseStatus, maskMongoUri } from './src/config/db.js';
@@ -53,6 +56,9 @@ async function runTests() {
   const testServer = http.createServer(app);
   await new Promise((resolve) => testServer.listen(0, '127.0.0.1', resolve));
 
+  let mongodChild = null;
+  let tempDbDir = null;
+
   try {
     // -------------------------------------------------------------
     // Test 1: URI Masking Utility
@@ -88,6 +94,29 @@ async function runTests() {
     // Test 4: Real MongoDB Connection Test
     // -------------------------------------------------------------
     console.log('\nTest Group 4: Real MongoDB Connection & Health Endpoint');
+    
+    // Check if mongod is responding on port 27017; if not, spawn temporary mongod
+    const isPort27017Open = await new Promise((resolve) => {
+      const s = new net.Socket();
+      s.setTimeout(800);
+      s.on('connect', () => { s.destroy(); resolve(true); });
+      s.on('timeout', () => { s.destroy(); resolve(false); });
+      s.on('error', () => resolve(false));
+      s.connect(27017, '127.0.0.1');
+    });
+
+    if (!isPort27017Open) {
+      tempDbDir = `/tmp/iiitu_dev_db_${Date.now()}`;
+      fs.mkdirSync(tempDbDir, { recursive: true });
+      const mongodPath = fs.existsSync('/usr/local/mongodb/bin/mongod') ? '/usr/local/mongodb/bin/mongod' : 'mongod';
+      mongodChild = spawn(mongodPath, ['--dbpath', tempDbDir, '--port', '27017', '--bind_ip', '127.0.0.1'], { stdio: 'pipe' });
+      await new Promise((resolve) => {
+        mongodChild.stdout.on('data', (d) => {
+          if (d.toString().includes('Waiting for connections')) resolve();
+        });
+      });
+    }
+
     process.env.MONGODB_URI = 'mongodb://127.0.0.1:27017/iiitu_leavepass';
     await connectDB();
 
@@ -126,6 +155,15 @@ async function runTests() {
 
   } finally {
     testServer.close();
+    if (mongodChild) {
+      await new Promise((resolve) => {
+        mongodChild.on('exit', () => {
+          try { fs.rmSync(tempDbDir, { recursive: true, force: true }); } catch {}
+          resolve();
+        });
+        mongodChild.kill('SIGINT');
+      });
+    }
   }
 
   console.log('\n======================================================');

@@ -4,7 +4,7 @@ import axios from 'axios';
  * Production-ready Axios instance configured for Express REST backend.
  * In development without backend, mock API services simulate responses.
  */
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5001/api';
 
 const axiosClient = axios.create({
   baseURL: API_BASE_URL,
@@ -31,10 +31,13 @@ axiosClient.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response && error.response.status === 401) {
-      // Clear token and redirect to login if session expires
-      localStorage.removeItem('lam_auth_token');
-      localStorage.removeItem('lam_current_user');
-      window.location.href = '/login';
+      const isLoginRequest = error.config?.url?.includes('/auth/login');
+      if (!isLoginRequest) {
+        // Expired or invalid token on a protected route: purge session
+        localStorage.removeItem('lam_auth_token');
+        localStorage.removeItem('lam_current_user');
+        window.dispatchEvent(new Event('lam_auth_expired'));
+      }
     }
     return Promise.reject(error);
   }

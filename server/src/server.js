@@ -1,6 +1,7 @@
 import dotenv from 'dotenv';
 import app from './app.js';
 import { connectDB, disconnectDB, maskMongoUri } from './config/db.js';
+import { getJwtSecret } from './config/jwt.js';
 
 // Load environment variables from server/.env if present
 dotenv.config();
@@ -14,6 +15,13 @@ const MONGODB_URI = process.env.MONGODB_URI;
 if (!MONGODB_URI || MONGODB_URI.trim() === '') {
   console.error('\n[FATAL CONFIG ERROR] MONGODB_URI is required but was not provided in server/.env');
   console.error('Please configure MONGODB_URI (e.g. mongodb://127.0.0.1:27017/iiitu_leavepass or Atlas URI).\n');
+  process.exit(1);
+}
+
+try {
+  getJwtSecret();
+} catch (jwtErr) {
+  console.error(`\n[FATAL CONFIG ERROR] ${jwtErr.message}\n`);
   process.exit(1);
 }
 

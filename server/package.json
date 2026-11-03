@@ -6,12 +6,20 @@
   "main": "src/server.js",
   "scripts": {
     "dev": "nodemon src/server.js",
-    "start": "node src/server.js"
+    "start": "node src/server.js",
+    "seed": "node src/scripts/seedUsers.js",
+    "test": "NODE_ENV=test node test-auth.js && NODE_ENV=test node test-leaves.js && NODE_ENV=test node test-frontend-auth.js",
+    "test:auth": "NODE_ENV=test node test-auth.js",
+    "test:leaves": "NODE_ENV=test node test-leaves.js",
+    "test:frontauth": "NODE_ENV=test node test-frontend-auth.js",
+    "test:foundation": "node test-foundation.js"
   },
   "dependencies": {
+    "bcryptjs": "^3.0.3",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.3",
     "mongoose": "^8.9.5"
   },
   "devDependencies": {
