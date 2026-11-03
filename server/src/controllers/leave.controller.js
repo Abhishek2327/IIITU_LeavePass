@@ -372,6 +372,128 @@ export const verifyParentConsent = async (req, res, next) => {
  */
 export const parentRespond = async (req, res, next) => {
   try {
+    const { decision, remarks = '', otp } = req.body || {};
+    const app = await findApplication(req.params.id);
+
+    if (!app) {
+      return res.status(404).json({
+        status: 'error',
+        message: `Application ${req.params.id} not found.`,
+      });
+    }
+
+    // Ownership check: Parent must be linked to this student
+    const linked = (req.user.parentStudentIds || []).map((id) => id.toString());
+    if (!linked.includes(app.student.toString())) {
+      return res.status(403).json({
+        status: 'error',
+        message: 'Access Denied: You cannot respond to a request for an unlinked student.',
+      });
+    }
+
+    // State check
+    if (app.parentVerifiedAt || app.status === LEAVE_STATUSES.REJECTED) {
+      return res.status(400).json({
+        status: 'error',
+        message: 'A decision has already been submitted for this leave application.',
+      });
+    }
+
+    if (app.status !== LEAVE_STATUSES.PENDING_PARENT) {
+      return res.status(400).json({
+        status: 'error',
+        message: 'Application is not awaiting parent verification.',
+      });
+    }
+
+    const now = new Date();
+    const parentTitle = `${req.user.name} (${req.user.relationship || 'Guardian'})`;
+
+    if (decision === 'approve') {
+      if (!otp) {
+        return res.status(400).json({
+          status: 'error',
+          message: 'OTP is required for approval.',
+        });
+      }
+
+      // Verify OTP via service; will mark challenge used on success
+      const { verifyOtp } = await import('../services/otp.service.js');
+      try {
+        const verification = await verifyOtp(req.user._id, app._id, otp);
+        if (!verification.success) {
+          return res.status(400).json({
+            status: 'error',
+            message: verification.message || 'Invalid OTP',
+          });
+        }
+      } catch (e) {
+        return res.status(400).json({
+          status: 'error',
+          message: e.message,
+        });
+      }
+
+      // Atomic conditional update ensuring still in PENDING_PARENT
+      const updated = await LeaveApplication.findOneAndUpdate(
+        { _id: app._id, status: LEAVE_STATUSES.PENDING_PARENT },
+        {
+          $set: {
+            status: LEAVE_STATUSES.PARENT_VERIFIED,
+            parentVerifiedAt: now,
+            parentVerificationMethod: 'Parent Portal OTP',
+            parentVerifiedBy: parentTitle,
+            parentVerificationNotes: remarks || 'Approved by guardian via OTP.',
+          },
+          $push: { history: { stage: 'Parent Verification', timestamp: now, note: `Approved via Parent Portal OTP by ${parentTitle}. Forwarded to Hostel Warden.` } },
+        },
+        { new: true }
+      );
+      if (!updated) {
+        return res.status(409).json({
+          status: 'error',
+          message: 'Conflict: A decision has already been recorded for this application.',
+        });
+      }
+      return res.status(200).json({ success: true, data: updated });
+    } else if (decision === 'reject') {
+      if (!remarks || typeof remarks !== 'string' || remarks.trim().length < 5) {
+        return res.status(400).json({
+          status: 'error',
+          message: 'A non-empty rejection reason of at least 5 characters is required.',
+        });
+      }
+      const updated = await LeaveApplication.findOneAndUpdate(
+        { _id: app._id, status: LEAVE_STATUSES.PENDING_PARENT },
+        {
+          $set: {
+            status: LEAVE_STATUSES.REJECTED,
+            rejectedAt: now,
+            rejectedBy: parentTitle,
+            rejectionReason: remarks.trim(),
+          },
+          $push: { history: { stage: 'Rejected', timestamp: now, note: `Rejected by Parent/Guardian (${req.user.name}): ${remarks.trim()}` } },
+        },
+        { new: true }
+      );
+      if (!updated) {
+        return res.status(409).json({
+          status: 'error',
+          message: 'Conflict: A decision has already been recorded for this application.',
+        });
+      }
+      return res.status(200).json({ success: true, data: updated });
+    } else {
+      return res.status(400).json({
+        status: 'error',
+        message: 'Invalid decision. Must be "approve" or "reject".',
+      });
+    }
+  } catch (error) {
+    next(error);
+  }
+};
+  try {
     const { decision, remarks = '', otpVerified = false } = req.body || {};
     const app = await findApplication(req.params.id);
 

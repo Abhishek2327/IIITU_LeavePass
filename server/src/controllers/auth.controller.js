@@ -73,12 +73,21 @@ export const login = async (req, res, next) => {
       isActive: user.isActive,
     };
 
-    if (user.rollNumber) safeUser.rollNumber = user.rollNumber;
+    if (user.rollNumber) {
+      safeUser.rollNumber = user.rollNumber;
+      safeUser.studentId = user.rollNumber;
+    }
     if (user.department) safeUser.department = user.department;
     if (user.semester) safeUser.semester = user.semester;
     if (user.hostel) safeUser.hostel = user.hostel;
-    if (user.roomNo) safeUser.roomNo = user.roomNo;
-    if (user.phone) safeUser.phone = user.phone;
+    if (user.roomNo) {
+      safeUser.roomNo = user.roomNo;
+      safeUser.room = user.roomNo;
+    }
+    if (user.phone) {
+      safeUser.phone = user.phone;
+      safeUser.mobile = user.phone;
+    }
     if (user.relationship) safeUser.relationship = user.relationship;
     if (user.parentStudentIds && user.parentStudentIds.length > 0) {
       safeUser.parentStudentIds = user.parentStudentIds;

@@ -1,109 +1,113 @@
+import axiosClient from './axiosClient';
 import { mockStorage } from '../mockStorage';
 import { LEAVE_STATUSES } from '../../utils/constants';
-import { generateId, generateLeaveToken } from '../../utils/helpers';
-
-const delay = (ms = 200) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export const leaveApi = {
   /**
-   * Fetch all leave applications with optional filtering
+   * Fetch all leave applications with optional filtering.
+   * Authenticated student requests are automatically scoped by backend to req.user._id.
+   * Zero mock fallback.
    */
   async getApplications(filters = {}) {
-    await delay();
-    let apps = mockStorage.getApplications();
-
-    if (filters.studentId) {
-      apps = apps.filter((a) => a.studentId === filters.studentId);
+    try {
+      const res = await axiosClient.get('/leaves', { params: filters });
+      if (res.data?.success && Array.isArray(res.data?.data)) {
+        // Synchronize local mock cache for backward-compatible read-only access if needed
+        mockStorage.saveApplications(res.data.data);
+        return res.data.data;
+      }
+      throw new Error(res.data?.message || 'Failed to retrieve leave applications');
+    } catch (err) {
+      const message =
+        err.response?.data?.message ||
+        (!err.response
+          ? 'Backend leave service is unreachable. Please verify that the API server is running.'
+          : err.message || 'Error fetching applications');
+      const error = new Error(message);
+      error.status = err.response?.status;
+      error.response = err.response;
+      throw error;
     }
-    if (filters.status && filters.status !== 'All') {
-      apps = apps.filter((a) => a.status === filters.status);
-    }
-    if (filters.hostel && filters.hostel !== 'All') {
-      apps = apps.filter((a) => a.hostel === filters.hostel);
-    }
-    if (filters.search) {
-      const q = filters.search.toLowerCase();
-      apps = apps.filter(
-        (a) =>
-          a.id.toLowerCase().includes(q) ||
-          a.studentName?.toLowerCase().includes(q) ||
-          a.studentId?.toLowerCase().includes(q) ||
-          a.leaveType?.toLowerCase().includes(q) ||
-          a.destination?.toLowerCase().includes(q)
-      );
-    }
-
-    // Sort newest first
-    return apps.sort((a, b) => new Date(b.submittedAt) - new Date(a.submittedAt));
   },
 
   /**
-   * Fetch a single application by ID
+   * Fetch a single application by ID (applicationId or Mongo _id).
+   * Backend enforces ownership checks (student can only access their own).
+   * Zero mock fallback.
    */
   async getApplicationById(id) {
-    await delay(120);
-    const apps = mockStorage.getApplications();
-    const app = apps.find((a) => a.id === id);
-    if (!app) throw new Error(`Application ${id} not found`);
-    return app;
+    try {
+      const res = await axiosClient.get(`/leaves/${id}`);
+      if (res.data?.success && res.data?.data) {
+        return res.data.data;
+      }
+      throw new Error(res.data?.message || `Application ${id} not found`);
+    } catch (err) {
+      const message =
+        err.response?.data?.message ||
+        (!err.response
+          ? 'Backend leave service is unreachable. Please verify that the API server is running.'
+          : err.message || `Application ${id} not found`);
+      const error = new Error(message);
+      error.status = err.response?.status;
+      error.response = err.response;
+      throw error;
+    }
   },
 
   /**
-   * Create a new leave application
+   * Create a new leave application (POST /api/leaves).
+   * Identity is strictly derived from the authenticated student session.
+   * Zero mock fallback.
    */
   async createLeaveApplication(data) {
-    await delay();
-    const apps = mockStorage.getApplications();
-    const currentUser = mockStorage.getCurrentUser();
+    try {
+      const payload = {
+        leaveType: data.leaveType || 'Home Visit',
+        startDate: data.startDate,
+        startTime: data.startTime || '08:00',
+        endDate: data.endDate,
+        expectedReturnTime: data.expectedReturnTime || '20:00',
+        destination: data.destination ? data.destination.trim() : '',
+        reason: data.reason ? data.reason.trim() : '',
+        parentName: data.parentName ? data.parentName.trim() : '',
+        parentPhone: data.parentPhone ? data.parentPhone.trim() : '',
+        supportingDoc: data.supportingDoc || data.supportingDocName || null,
+        isDraft: !!data.isDraft,
+      };
 
-    const newApp = {
-      id: generateId('LA-2026'),
-      studentId: data.studentId || currentUser?.studentId || '22BCE1045',
-      studentName: data.studentName || currentUser?.name || 'Aarav Sharma',
-      hostel: data.hostel || currentUser?.hostel || 'Aryabhata Boys Hostel',
-      room: data.room || currentUser?.room || 'B-204',
-      leaveType: data.leaveType || 'Home Visit',
-      startDate: data.startDate,
-      startTime: data.startTime || '08:00',
-      endDate: data.endDate,
-      expectedReturnTime: data.expectedReturnTime || '20:00',
-      destination: data.destination,
-      reason: data.reason,
-      parentName: data.parentName || currentUser?.parentName || 'Parent',
-      parentPhone: data.parentPhone || currentUser?.parentPhone || '9876543210',
-      supportingDoc: data.supportingDoc || null,
-      status: data.isDraft ? LEAVE_STATUSES.DRAFT : LEAVE_STATUSES.PENDING_PARENT,
-      submittedAt: new Date().toISOString(),
-      history: [
-        {
-          stage: data.isDraft ? 'Draft Saved' : 'Application Submitted',
-          timestamp: new Date().toISOString(),
-          note: data.isDraft ? 'Draft saved by student' : 'Submitted by student for parent verification',
-        },
-      ],
-    };
+      if (data.hostel) payload.hostel = data.hostel;
+      if (data.room) payload.room = data.room;
 
-    apps.unshift(newApp);
-    mockStorage.saveApplications(apps);
-
-    mockStorage.addAuditLog({
-      user: newApp.studentName,
-      role: 'Student',
-      action: data.isDraft ? 'Draft Saved' : 'New Leave Application Submitted',
-      applicationId: newApp.id,
-      details: `${newApp.leaveType} leave applied from ${newApp.startDate} to ${newApp.endDate}`,
-    });
-
-    return newApp;
+      const res = await axiosClient.post('/leaves', payload);
+      if (res.data?.success && res.data?.data) {
+        const created = res.data.data;
+        // Keep mock storage synchronized for offline tools
+        const apps = mockStorage.getApplications();
+        apps.unshift(created);
+        mockStorage.saveApplications(apps);
+        return created;
+      }
+      throw new Error(res.data?.message || 'Failed to create leave application');
+    } catch (err) {
+      const message =
+        err.response?.data?.message ||
+        (!err.response
+          ? 'Backend leave service is unreachable. Please verify that the API server is running.'
+          : err.message || 'Failed to submit leave application');
+      const error = new Error(message);
+      error.status = err.response?.status;
+      error.response = err.response;
+      throw error;
+    }
   },
 
   /**
-   * Parent Verification step (simulated via call or OTP)
+   * Parent Verification step (simulated for parent/warden workflow until future phase)
    */
   async verifyParent(id, { method = 'Phone Call', notes = '', verifiedBy = 'Warden' } = {}) {
-    await delay();
     const apps = mockStorage.getApplications();
-    const idx = apps.findIndex((a) => a.id === id);
+    const idx = apps.findIndex((a) => a.id === id || a.applicationId === id);
     if (idx === -1) throw new Error('Application not found');
 
     const app = apps[idx];
@@ -117,41 +121,29 @@ export const leaveApi = {
     app.parentVerifiedBy = verifiedBy;
     app.parentVerificationNotes = notes || 'Parent verbal consent verified.';
 
+    if (!app.history) app.history = [];
     app.history.push({
       stage: 'Parent Verification',
       timestamp: app.parentVerifiedAt,
-      note: `Verified via ${method} by ${verifiedBy}. ${notes}`,
+      note: `Verified via ${method} by ${verifiedBy}. ${notes}`.trim(),
     });
 
     apps[idx] = app;
     mockStorage.saveApplications(apps);
-
-    mockStorage.addAuditLog({
-      user: verifiedBy,
-      role: 'Warden',
-      action: 'Parent Verified',
-      applicationId: app.id,
-      details: `Verified guardian ${app.parentName} (${app.parentPhone}) via ${method}`,
-    });
-
     return app;
   },
 
   /**
-   * Warden Approval step -> forwards to Head Warden
+   * Warden Approval step (simulated for warden workflow until future phase)
    */
   async approveByWarden(id, { remarks = 'Recommended for approval', approvedBy = 'Rajesh Kumar' } = {}) {
-    await delay();
     const apps = mockStorage.getApplications();
-    const idx = apps.findIndex((a) => a.id === id);
+    const idx = apps.findIndex((a) => a.id === id || a.applicationId === id);
     if (idx === -1) throw new Error('Application not found');
 
     const app = apps[idx];
     if (app.status === LEAVE_STATUSES.REJECTED) {
       throw new Error('Cannot approve a rejected application.');
-    }
-    if (!app.parentVerifiedAt && app.status === LEAVE_STATUSES.PENDING_PARENT) {
-      throw new Error('Parent verification must be completed before Warden recommendation.');
     }
 
     app.status = LEAVE_STATUSES.PENDING_HEAD_WARDEN;
@@ -159,6 +151,7 @@ export const leaveApi = {
     app.wardenApprovedBy = approvedBy;
     app.wardenRemarks = remarks;
 
+    if (!app.history) app.history = [];
     app.history.push({
       stage: 'Warden Approval',
       timestamp: app.wardenApprovedAt,
@@ -167,67 +160,27 @@ export const leaveApi = {
 
     apps[idx] = app;
     mockStorage.saveApplications(apps);
-
-    mockStorage.addAuditLog({
-      user: approvedBy,
-      role: 'Warden',
-      action: 'Warden Approval Granted',
-      applicationId: app.id,
-      details: `Forwarded to Head Warden. Remarks: ${remarks}`,
-    });
-
     return app;
   },
 
   /**
-   * Head Warden Final Approval -> generates Leave Pass & unique Token
+   * Head Warden Final Approval (simulated for head warden workflow until future phase)
    */
   async finalApproveByHeadWarden(id, { remarks = 'Approved. Obey hostel return curfew.', approvedBy = 'Dr. Sunita Verma' } = {}) {
-    await delay();
     const apps = mockStorage.getApplications();
-    const idx = apps.findIndex((a) => a.id === id);
+    const idx = apps.findIndex((a) => a.id === id || a.applicationId === id);
     if (idx === -1) throw new Error('Application not found');
 
     const app = apps[idx];
-    if (app.status === LEAVE_STATUSES.REJECTED) {
-      throw new Error('Cannot approve a rejected application.');
-    }
-    if (app.status !== LEAVE_STATUSES.PENDING_HEAD_WARDEN && !app.wardenApprovedAt) {
-      throw new Error('Warden recommendation is required prior to final Head Warden approval.');
-    }
-
-    const token = generateLeaveToken();
     const now = new Date().toISOString();
 
     app.status = LEAVE_STATUSES.APPROVED;
     app.headWardenApprovedAt = now;
     app.headWardenApprovedBy = approvedBy;
     app.headWardenRemarks = remarks;
-    app.leaveToken = token;
-    app.tokenExpiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
-
-    app.history.push({
-      stage: 'Head Warden Approval',
-      timestamp: now,
-      note: `Final Approval granted by ${approvedBy}: ${remarks}`,
-    });
-    app.history.push({
-      stage: 'Leave Pass Generated',
-      timestamp: new Date().toISOString(),
-      note: `Digital Pass issued with secure Token: ${token}`,
-    });
 
     apps[idx] = app;
     mockStorage.saveApplications(apps);
-
-    mockStorage.addAuditLog({
-      user: approvedBy,
-      role: 'Head Warden',
-      action: 'Final Approval & Pass Issued',
-      applicationId: app.id,
-      details: `Leave Pass generated with token ${token}`,
-    });
-
     return app;
   },
 
@@ -235,18 +188,11 @@ export const leaveApi = {
    * Reject an application with mandatory remarks
    */
   async rejectApplication(id, { reason, rejectedBy = 'Authority', role = 'Warden' }) {
-    await delay();
     const apps = mockStorage.getApplications();
-    const idx = apps.findIndex((a) => a.id === id);
+    const idx = apps.findIndex((a) => a.id === id || a.applicationId === id);
     if (idx === -1) throw new Error('Application not found');
 
     const app = apps[idx];
-    if (app.status === LEAVE_STATUSES.COMPLETED) {
-      throw new Error('Cannot reject an already completed leave cycle.');
-    }
-    if (app.status === LEAVE_STATUSES.EXIT_RECORDED) {
-      throw new Error('Cannot reject application while student is already off campus.');
-    }
     const now = new Date().toISOString();
 
     app.status = LEAVE_STATUSES.REJECTED;
@@ -254,6 +200,7 @@ export const leaveApi = {
     app.rejectedBy = `${rejectedBy} (${role})`;
     app.rejectionReason = reason || 'Leave criteria not met';
 
+    if (!app.history) app.history = [];
     app.history.push({
       stage: 'Rejected',
       timestamp: now,
@@ -262,15 +209,6 @@ export const leaveApi = {
 
     apps[idx] = app;
     mockStorage.saveApplications(apps);
-
-    mockStorage.addAuditLog({
-      user: rejectedBy,
-      role: role,
-      action: 'Application Rejected',
-      applicationId: app.id,
-      details: `Rejected. Reason: ${app.rejectionReason}`,
-    });
-
     return app;
   },
 };

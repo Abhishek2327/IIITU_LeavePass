@@ -9,32 +9,33 @@ const LeaveContext = createContext(null);
 export const LeaveProvider = ({ children }) => {
   const [applications, setApplications] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
   const { showToast } = useNotification();
 
-  const fetchApplications = useCallback((filters = {}) => {
-    let ignore = false;
-    leaveApi.getApplications(filters)
-      .then((data) => {
-        if (!ignore) setApplications(data);
-      })
-      .catch((err) => {
-        if (!ignore) console.error('Error fetching applications:', err);
-      });
-    return () => {
-      ignore = true;
-    };
+  const fetchApplications = useCallback(async (filters = {}) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await leaveApi.getApplications(filters);
+      setApplications(data);
+      return data;
+    } catch (err) {
+      setError(err.message || 'Error fetching applications');
+      return [];
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   // Subscribe to storage update events
   useEffect(() => {
-    const cleanup = fetchApplications();
+    fetchApplications();
     const handleUpdate = () => {
       fetchApplications();
     };
 
     window.addEventListener('lam_storage_change', handleUpdate);
     return () => {
-      cleanup?.();
       window.removeEventListener('lam_storage_change', handleUpdate);
     };
   }, [fetchApplications]);
@@ -48,15 +49,16 @@ export const LeaveProvider = ({ children }) => {
         title: formData.isDraft ? 'Draft Saved' : 'Application Submitted!',
         message: formData.isDraft
           ? 'Your draft leave request was saved.'
-          : `Application ${created.id} submitted for parent verification.`,
+          : `Application ${created.id || created.applicationId} submitted for parent verification.`,
       });
       await fetchApplications();
       return created;
     } catch (err) {
+      const message = err.response?.data?.message || err.message || 'Submission failed';
       showToast({
         type: 'error',
         title: 'Submission Failed',
-        message: err.message,
+        message,
       });
       throw err;
     } finally {
@@ -216,6 +218,7 @@ export const LeaveProvider = ({ children }) => {
   const value = {
     applications,
     loading,
+    error,
     fetchApplications,
     createApplication,
     verifyParent,

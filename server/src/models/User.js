@@ -154,6 +154,9 @@ userSchema.methods.toSafeObject = function () {
   const obj = this.toObject();
   delete obj.passwordHash;
   delete obj.__v;
+  if (obj.rollNumber && !obj.studentId) obj.studentId = obj.rollNumber;
+  if (obj.roomNo && !obj.room) obj.room = obj.roomNo;
+  if (obj.phone && !obj.mobile) obj.mobile = obj.phone;
   return obj;
 };
 

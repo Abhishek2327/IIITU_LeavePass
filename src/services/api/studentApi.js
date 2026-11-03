@@ -1,18 +1,22 @@
-import { mockStorage } from '../mockStorage';
+import { leaveApi } from './leaveApi';
+import { authApi } from './authApi';
 import { LEAVE_STATUSES } from '../../utils/constants';
 
-const delay = (ms = 150) => new Promise((resolve) => setTimeout(resolve, ms));
-
 export const studentApi = {
-  async getProfile(studentId) {
-    await delay();
-    const users = mockStorage.getUsers();
-    return users.find((u) => u.studentId === studentId) || users[0];
+  /**
+   * Fetch authenticated student's profile information.
+   */
+  async getProfile() {
+    return await authApi.getMe();
   },
 
-  async getDashboardSummary(studentId) {
-    await delay();
-    const apps = mockStorage.getApplications().filter((a) => a.studentId === studentId);
+  /**
+   * Retrieves dashboard summary metrics, recent applications, and active leave pass
+   * directly from real backend database via GET /api/leaves.
+   * Zero mock fallback.
+   */
+  async getDashboardSummary() {
+    const apps = await leaveApi.getApplications();
 
     const total = apps.length;
     const pending = apps.filter((a) =>
@@ -30,7 +34,7 @@ export const studentApi = {
       [LEAVE_STATUSES.APPROVED, LEAVE_STATUSES.EXIT_RECORDED].includes(a.status)
     ).length;
 
-    // Active or upcoming leave pass
+    // Active or currently ongoing leave pass
     const activeLeave = apps.find(
       (a) => a.status === LEAVE_STATUSES.APPROVED || a.status === LEAVE_STATUSES.EXIT_RECORDED
     );

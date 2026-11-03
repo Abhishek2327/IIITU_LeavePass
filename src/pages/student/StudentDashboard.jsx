@@ -27,26 +27,36 @@ export const StudentDashboard = () => {
     recentApplications: [],
     activeLeave: null,
   });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  const loadDashboard = React.useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await studentApi.getDashboardSummary();
+      setData(res);
+    } catch (err) {
+      setError(err.message || 'Failed to retrieve dashboard data');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    let ignore = false;
-    if (user?.studentId) {
-      studentApi.getDashboardSummary(user.studentId).then((res) => {
-        if (!ignore) setData(res);
-      });
-    }
-    return () => {
-      ignore = true;
-    };
-  }, [user]);
+    loadDashboard();
+  }, [loadDashboard]);
 
   const { stats, recentApplications, activeLeave } = data;
+
+  const studentDisplayId = user?.studentId || user?.rollNumber || 'ID';
+  const studentRoom = user?.room || user?.roomNo || 'Room';
 
   return (
     <div className="space-y-6">
       <PageHeader
         title={`Welcome back, ${user?.name?.split(' ')[0] || 'Student'}!`}
-        subtitle={`${user?.hostel || 'Hostel'} • Room ${user?.room || 'Room'} • ID: ${user?.studentId || 'ID'}`}
+        subtitle={`${user?.hostel || 'Hostel'} • Room ${studentRoom} • ID: ${studentDisplayId}`}
         actions={
           <Button
             variant="primary"
@@ -59,8 +69,30 @@ export const StudentDashboard = () => {
         }
       />
 
-      {/* Active Leave Callout (If student has an approved or ongoing leave) */}
-      {activeLeave && (
+      {/* Error state alert banner */}
+      {error && (
+        <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2 text-sm font-medium">
+            <XCircle className="w-5 h-5 text-rose-600 shrink-0" />
+            <span>{error}</span>
+          </div>
+          <Button size="sm" variant="outline" onClick={loadDashboard}>
+            Retry
+          </Button>
+        </div>
+      )}
+
+      {/* Loading Skeleton / Spinner */}
+      {loading && !error && (
+        <div className="flex items-center justify-center py-12">
+          <div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin" />
+        </div>
+      )}
+
+      {!loading && (
+        <>
+          {/* Active Leave Callout (If student has an approved or ongoing leave) */}
+          {activeLeave && (
         <div className="bg-gradient-to-r from-blue-900 via-indigo-900 to-slate-900 rounded-3xl p-6 text-white shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-6 border border-blue-800/60">
           <div className="space-y-2">
             <div className="flex items-center gap-2">
@@ -180,7 +212,7 @@ export const StudentDashboard = () => {
               </div>
             ))}
           </div>
-        )}
+        </> )}
       </div>
     </div>
   );
