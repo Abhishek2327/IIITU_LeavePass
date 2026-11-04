@@ -725,6 +725,133 @@ export const approveByWarden = async (req, res, next) => {
  * Uses atomic conditional update to guarantee token uniqueness and single approval.
  */
 export const approveByHeadWarden = async (req, res, next) => {
+  const mongoose = await import('mongoose');
+  const { generatePass } = await import('../services/qrPass.service.js');
+  try {
+    const { remarks = 'Approved. Obey hostel return curfew.' } = req.body || {};
+    const app = await findApplication(req.params.id);
+
+    if (!app) {
+      return res.status(404).json({
+        status: 'error',
+        message: `Application ${req.params.id} not found.`,
+      });
+    }
+
+    if (app.status === LEAVE_STATUSES.REJECTED) {
+      return res.status(400).json({
+        status: 'error',
+        message: 'Cannot approve a rejected application.',
+      });
+    }
+
+    // Invariant: Warden recommendation required before final Head Warden approval
+    if (app.status !== LEAVE_STATUSES.PENDING_HEAD_WARDEN && !app.wardenApprovedAt) {
+      return res.status(400).json({
+        status: 'error',
+        message: 'Warden recommendation is required prior to final Head Warden approval.',
+      });
+    }
+
+    if (app.status === LEAVE_STATUSES.APPROVED || app.leaveToken) {
+      return res.status(400).json({
+        status: 'error',
+        message: 'Final approval has already been granted for this application.',
+      });
+    }
+
+    // Start a session to combine pass generation and application update atomically
+    const session = await mongoose.startSession();
+    try {
+      let plainToken;
+      const now = new Date();
+      await session.withTransaction(async () => {
+        // Re‑fetch within transaction to ensure consistent state
+        const appInTx = await LeaveApplication.findOne({
+          _id: app._id,
+          headWardenApprovedAt: null,
+          status: LEAVE_STATUSES.PENDING_HEAD_WARDEN,
+        }).session(session);
+        if (!appInTx) {
+          throw new Error('Application state changed during approval');
+        }
+        // Generate secure QR pass using the same session
+        plainToken = await generatePass(appInTx._id, {}, session);
+        // Update application atomically (no legacy token fields)
+        const updateResult = await LeaveApplication.updateOne(
+          { _id: appInTx._id, headWardenApprovedAt: null, status: LEAVE_STATUSES.PENDING_HEAD_WARDEN },
+          {
+            $set: {
+              status: LEAVE_STATUSES.APPROVED,
+              headWardenApprovedAt: now,
+              headWardenApprovedBy: req.user.name,
+              headWardenRemarks: remarks,
+            },
+            $push: {
+              history: {
+                $each: [
+                  {
+                    stage: 'Head Warden Approval',
+                    timestamp: now,
+                    note: `Final Approval granted by ${req.user.name}: ${remarks}`,
+                  },
+                  {
+                    stage: 'Leave Pass Generated',
+                    timestamp: now,
+                    note: `Digital Pass issued`,
+                  },
+                ],
+              },
+            },
+          },
+          { session }
+        );
+        if (updateResult.matchedCount === 0) {
+          // No document matched – likely concurrent state change.
+          throw new Error('ApprovalConflict');
+        }
+          { _id: appInTx._id, headWardenApprovedAt: null, status: LEAVE_STATUSES.PENDING_HEAD_WARDEN },
+          {
+            $set: {
+              status: LEAVE_STATUSES.APPROVED,
+              headWardenApprovedAt: now,
+              headWardenApprovedBy: req.user.name,
+              headWardenRemarks: remarks,
+            },
+            $push: {
+              history: {
+                $each: [
+                  {
+                    stage: 'Head Warden Approval',
+                    timestamp: now,
+                    note: `Final Approval granted by ${req.user.name}: ${remarks}`,
+                  },
+                  {
+                    stage: 'Leave Pass Generated',
+                    timestamp: now,
+                    note: `Digital Pass issued`,
+                  },
+                ],
+              },
+            },
+          },
+          { session }
+        );
+      });
+      // Fetch updated application to return to client (without exposing token)
+      const updated = await LeaveApplication.findById(app._id);
+      return res.status(200).json({
+        success: true,
+        data: updated,
+        // Plain token can be sent to the client if needed (omitted per spec)
+      });
+    } finally {
+      await session.endSession();
+    }
+  } catch (error) {
+    next(error);
+  }
+};
   try {
     const { remarks = 'Approved. Obey hostel return curfew.' } = req.body || {};
     const app = await findApplication(req.params.id);

@@ -12,6 +12,7 @@ import {
   recordExit,
   recordReturn,
 } from '../controllers/leave.controller.js';
+import { getStudentQrPass } from '../controllers/qrPass.controller.js';
 import { authenticate, authorizeRoles } from '../middleware/auth.js';
 
 const router = Router();
@@ -34,6 +35,9 @@ router.get(
 
 // View single leave application by ID
 router.get('/:id', getApplicationById);
+
+// Student retrieve own QR pass token
+router.get('/:id/qr-pass', authorizeRoles('student'), getStudentQrPass);
 
 // Warden desk verifies parent consent
 router.post(

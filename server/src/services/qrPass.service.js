@@ -1,3 +1,4 @@
+// Updated QR Pass service with encryption and key validation
 import mongoose from 'mongoose';
 import crypto from 'crypto';
 import QrPass from '../models/QrPass.js';
@@ -5,24 +6,66 @@ import LeaveApplication from '../models/LeaveApplication.js';
 import User from '../models/User.js';
 
 /**
- * Utility: generate a cryptographically random 32‑byte Base64URL token.
+ * Load and validate the QR_PASS_ENCRYPTION_KEY.
+ * The key must be a base64 string that decodes to exactly 32 bytes (256 bits).
+ * Validation happens at module load time so the application fails fast on mis‑configuration.
  */
+const rawKey = process.env.QR_PASS_ENCRYPTION_KEY;
+if (!rawKey) {
+  throw new Error('QR_PASS_ENCRYPTION_KEY environment variable is required');
+}
+let ENCRYPTION_KEY;
+try {
+  const buf = Buffer.from(rawKey, 'base64');
+  if (buf.length !== 32) {
+    throw new Error();
+  }
+  ENCRYPTION_KEY = buf;
+} catch (e) {
+  throw new Error('QR_PASS_ENCRYPTION_KEY must be a valid base64‑encoded 32‑byte key');
+}
+
+/** Utility: generate a cryptographically random 32‑byte Base64URL token. */
 function generatePlainToken() {
   // Node 14+ supports base64url encoding directly
   return crypto.randomBytes(32).toString('base64url');
 }
 
-/**
- * Compute SHA‑256 hash of a token. Stored in DB; never persisted or logged.
- */
+/** Compute SHA‑256 hash of a token. Stored in DB; never persisted or logged. */
 function hashToken(token) {
   return crypto.createHash('sha256').update(token).digest('hex');
 }
 
-/**
- * Internal: revoke any active (non‑revoked) pass for the given application.
- * This is used to guarantee the partial unique index on `application`.
- */
+/** Encrypt a plain token using AES‑256‑GCM. Returns { encryptedToken, iv, authTag } (all base64). */
+function encryptToken(plainToken) {
+  // 12‑byte IV is recommended for GCM
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', ENCRYPTION_KEY, iv);
+  const ciphertext = Buffer.concat([cipher.update(plainToken, 'utf8'), cipher.final()]);
+  const authTag = cipher.getAuthTag();
+  return {
+    encryptedToken: ciphertext.toString('base64'),
+    iv: iv.toString('base64'),
+    authTag: authTag.toString('base64'),
+  };
+}
+
+/** Decrypt the stored encrypted token. Throws if authentication fails. */
+export function decryptToken({ encryptedToken, iv, authTag }) {
+  const decipher = crypto.createDecipheriv(
+    'aes-256-gcm',
+    ENCRYPTION_KEY,
+    Buffer.from(iv, 'base64')
+  );
+  decipher.setAuthTag(Buffer.from(authTag, 'base64'));
+  const plaintext = Buffer.concat([
+    decipher.update(Buffer.from(encryptedToken, 'base64')),
+    decipher.final(),
+  ]);
+  return plaintext.toString('utf8');
+}
+
+/** Internal: revoke any active (non‑revoked) pass for the given application. */
 async function revokeActivePass(session, applicationId) {
   await QrPass.updateMany(
     {
@@ -34,108 +77,68 @@ async function revokeActivePass(session, applicationId) {
   );
 }
 
-/**
- * Generate a QR pass for an approved leave application.
- * Returns the **plain token** (the caller must transmit it to the client).
- * Throws on validation errors.
- */
-export async function generatePass(applicationId, options = {}) {
+/** Generate a QR pass for an approved leave application. Returns the plain token. */
+export async function generatePass(applicationId, options = {}, existingSession = null) {
   if (!applicationId) {
     throw new Error('applicationId is required');
   }
 
-  const session = await mongoose.startSession();
-  try {
-    return await session.withTransaction(async () => {
-      // Load and verify application inside transaction
-      const app = await LeaveApplication.findById(applicationId).session(session);
-      if (!app) {
-        throw new Error('LeaveApplication not found');
-      }
-      if (app.status !== 'Approved') {
-        throw new Error('LeaveApplication is not approved');
-      }
-      const student = await User.findById(app.student).session(session);
-      if (!student) {
-        throw new Error('Student user not found');
-      }
+  // Core logic – can be executed inside an external session
+  const core = async (session) => {
+    const app = await LeaveApplication.findById(applicationId).session(session);
+    if (!app) {
+      throw new Error('LeaveApplication not found');
+    }
+    if (app.status !== 'Approved') {
+      throw new Error('LeaveApplication is not approved');
+    }
+    const student = await User.findById(app.student).session(session);
+    if (!student) {
+      throw new Error('Student user not found');
+    }
 
-      // Revoke any existing active pass atomically
-      await revokeActivePass(session, app._id);
+    await revokeActivePass(session, app._id);
 
-      // Test‑only failure injection (options based)
-      if (options.simulateFailure) {
-        throw new Error('Simulated QR pass save failure');
-      }
+    // Test‑only failure injection
+    if (options.simulateFailure) {
+      throw new Error('Simulated QR pass save failure');
+    }
 
-      const plainToken = generatePlainToken();
-      const tokenHash = hashToken(plainToken);
-      const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
+    const plainToken = generatePlainToken();
+    const tokenHash = hashToken(plainToken);
+    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
+    const { encryptedToken, iv, authTag } = encryptToken(plainToken);
 
-      const pass = new QrPass({
-        application: app._id,
-        student: student._id,
-        tokenHash,
-        expiresAt,
-      });
-      await pass.save({ session });
-      return plainToken;
-    }, { readPreference: 'primary', readConcern: { level: 'local' }, writeConcern: { w: 'majority' } });
-  } finally {
-    session.endSession();
-  }
-}
-  if (!applicationId) {
-    throw new Error('applicationId is required');
+    const pass = new QrPass({
+      application: app._id,
+      student: student._id,
+      tokenHash,
+      encryptedToken,
+      iv,
+      authTag,
+      expiresAt,
+    });
+    await pass.save({ session });
+    return plainToken;
+  };
+
+  if (existingSession) {
+    return core(existingSession);
   }
 
   const session = await mongoose.startSession();
   try {
-    return await session.withTransaction(async () => {
-      // Load and verify application inside transaction
-      const app = await LeaveApplication.findById(applicationId).session(session);
-      if (!app) {
-        throw new Error('LeaveApplication not found');
-      }
-      if (app.status !== 'Approved') {
-        throw new Error('LeaveApplication is not approved');
-      }
-      const student = await User.findById(app.student).session(session);
-      if (!student) {
-        throw new Error('Student user not found');
-      }
-
-      // Revoke any existing active pass atomically
-      await revokeActivePass(session, app._id);
-
-      // *** Test‑only failure injection ***
-      if (process.env.SIMULATE_QR_PASS_SAVE_FAILURE === 'true') {
-        // Throw after revocation but before creating the new pass to trigger a transaction abort.
-        throw new Error('Simulated QR pass save failure');
-      }
-
-      const plainToken = generatePlainToken();
-      const tokenHash = hashToken(plainToken);
-      const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000); // 7 days
-
-      const pass = new QrPass({
-        application: app._id,
-        student: student._id,
-        tokenHash,
-        expiresAt,
-      });
-      await pass.save({ session });
-      return plainToken;
-    }, { readPreference: 'primary', readConcern: { level: 'local' }, writeConcern: { w: 'majority' } });
+    return await session.withTransaction(async () => core(session), {
+      readPreference: 'primary',
+      readConcern: { level: 'local' },
+      writeConcern: { w: 'majority' },
+    });
   } finally {
     session.endSession();
   }
 }
 
-/**
- * Validate a supplied plain token. Returns the associated LeaveApplication document.
- * Throws if token is invalid, expired, or revoked.
- */
+/** Validate a supplied plain token. Returns the associated LeaveApplication document. */
 export async function validateToken(plainToken) {
   if (!plainToken) {
     throw new Error('Token is required');
@@ -150,13 +153,10 @@ export async function validateToken(plainToken) {
   if (!pass) {
     throw new Error('Invalid or expired QR token');
   }
-  // Return the populated LeaveApplication for further use by caller
   return pass.application;
 }
 
-/**
- * Revoke an existing QR pass by its document id.
- */
+/** Revoke an existing QR pass by its document id. */
 export async function revokePass(passId) {
   if (!passId) {
     throw new Error('passId is required');
@@ -168,12 +168,8 @@ export async function revokePass(passId) {
   return true;
 }
 
-/**
- * Replace an existing pass (or create a new one) for a given application.
- * Revokes any active pass and generates a fresh token.
- */
+/** Replace an existing pass (or create a new one) for a given application. */
 export async function replacePass(applicationId) {
-  // Reuse generatePass which already revokes any active pass within a transaction
   return await generatePass(applicationId);
 }
 
@@ -183,4 +179,5 @@ export default {
   validateToken,
   revokePass,
   replacePass,
+  decryptToken,
 };
