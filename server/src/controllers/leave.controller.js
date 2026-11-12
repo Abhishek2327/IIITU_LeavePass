@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 import LeaveApplication, { LEAVE_STATUSES } from '../models/LeaveApplication.js';
 
 /**
- * Helper to safely find application by either MongoDB _id or human-readable applicationId
+ * Helper to safely find application by either MongoDB _id or human‑readable applicationId
  */
 const findApplication = async (idParam) => {
   if (!idParam) return null;
@@ -87,7 +87,7 @@ export const createLeaveApplication = async (req, res, next) => {
       if (startDate === endDate && startTime >= expectedReturnTime) {
         return res.status(400).json({
           status: 'error',
-          message: 'Expected return time must be after departure time for same-day travel.',
+          message: 'Expected return time must be after departure time for same‑day travel.',
         });
       }
 
@@ -115,7 +115,7 @@ export const createLeaveApplication = async (req, res, next) => {
       if (!parentPhone || typeof parentPhone !== 'string' || parentPhone.trim().length < 10) {
         return res.status(400).json({
           status: 'error',
-          message: 'Valid 10-digit parent mobile number is required.',
+          message: 'Valid 10‑digit parent mobile number is required.',
         });
       }
     }
@@ -128,13 +128,10 @@ export const createLeaveApplication = async (req, res, next) => {
       {
         stage: isDraft ? 'Draft Saved' : 'Application Submitted',
         timestamp: now,
-        note: isDraft
-          ? 'Draft saved by student'
-          : 'Submitted by student for parent verification',
+        note: isDraft ? 'Draft saved by student' : 'Submitted by student for parent verification',
       },
     ];
 
-    // Identity strictly derived from authenticated user session
     const application = await LeaveApplication.create({
       applicationId,
       student: req.user._id,
@@ -168,33 +165,29 @@ export const createLeaveApplication = async (req, res, next) => {
 
 /**
  * GET /api/leaves
- * Role-scoped retrieval of leave applications.
+ * Role‑scoped retrieval of leave applications.
  */
 export const getApplications = async (req, res, next) => {
   try {
     const { status, hostel, search, studentId } = req.query;
     const filter = {};
 
-    // Role-based visibility scoping
+    // Role‑based visibility scoping
     if (req.user.role === 'student') {
-      // Students can ONLY view their own applications
       filter.student = req.user._id;
     } else if (req.user.role === 'parent') {
-      // Parents can ONLY view applications for their verified linked students
       const linkedStudentIds = req.user.parentStudentIds || [];
       if (linkedStudentIds.length === 0) {
         return res.status(200).json({ success: true, data: [] });
       }
       filter.student = { $in: linkedStudentIds };
     } else if (req.user.role === 'warden') {
-      // Wardens are strictly restricted to their assigned hostel if configured
       if (req.user.hostel) {
         filter.hostel = req.user.hostel;
       } else if (hostel && hostel !== 'All') {
         filter.hostel = hostel;
       }
     } else {
-      // head_warden, security, admin can view all or filter by hostel
       if (hostel && hostel !== 'All') {
         filter.hostel = hostel;
       }
@@ -246,7 +239,7 @@ export const getApplicationById = async (req, res, next) => {
       });
     }
 
-    // Role-based privacy verification
+    // Role‑based privacy verification
     if (req.user.role === 'student') {
       if (app.student.toString() !== req.user._id.toString()) {
         return res.status(403).json({
@@ -263,7 +256,6 @@ export const getApplicationById = async (req, res, next) => {
         });
       }
     } else if (req.user.role === 'warden') {
-      // Resident warden cannot view applications outside their assigned hostel
       if (req.user.hostel && app.hostel !== req.user.hostel) {
         return res.status(403).json({
           status: 'error',
@@ -283,8 +275,7 @@ export const getApplicationById = async (req, res, next) => {
 
 /**
  * POST /api/leaves/:id/verify-parent
- * Warden verifies guardian consent (e.g. phone call or in-person verification).
- * Uses atomic conditional update to prevent race conditions.
+ * Warden verifies guardian consent.
  */
 export const verifyParentConsent = async (req, res, next) => {
   try {
@@ -323,7 +314,6 @@ export const verifyParentConsent = async (req, res, next) => {
     const now = new Date();
     const verifiedBy = `${req.user.name} (${req.user.role === 'head_warden' ? 'Head Warden' : 'Warden'})`;
 
-    // Atomic conditional update ensuring status has not transitioned concurrently
     const updated = await LeaveApplication.findOneAndUpdate(
       {
         _id: app._id,
@@ -356,10 +346,7 @@ export const verifyParentConsent = async (req, res, next) => {
       });
     }
 
-    return res.status(200).json({
-      success: true,
-      data: updated,
-    });
+    return res.status(200).json({ success: true, data: updated });
   } catch (error) {
     next(error);
   }
@@ -367,8 +354,7 @@ export const verifyParentConsent = async (req, res, next) => {
 
 /**
  * POST /api/leaves/:id/parent-respond
- * Parent responds directly to verification request via OTP.
- * Uses atomic conditional update to prevent double-approval or race with warden rejection.
+ * Parent responds directly via OTP.
  */
 export const parentRespond = async (req, res, next) => {
   try {
@@ -399,13 +385,6 @@ export const parentRespond = async (req, res, next) => {
       });
     }
 
-    if (app.status !== LEAVE_STATUSES.PENDING_PARENT) {
-      return res.status(400).json({
-        status: 'error',
-        message: 'Application is not awaiting parent verification.',
-      });
-    }
-
     const now = new Date();
     const parentTitle = `${req.user.name} (${req.user.relationship || 'Guardian'})`;
 
@@ -417,7 +396,7 @@ export const parentRespond = async (req, res, next) => {
         });
       }
 
-      // Verify OTP via service; will mark challenge used on success
+      // Verify OTP via service
       const { verifyOtp } = await import('../services/otp.service.js');
       try {
         const verification = await verifyOtp(req.user._id, app._id, otp);
@@ -434,117 +413,8 @@ export const parentRespond = async (req, res, next) => {
         });
       }
 
-      // Atomic conditional update ensuring still in PENDING_PARENT
       const updated = await LeaveApplication.findOneAndUpdate(
         { _id: app._id, status: LEAVE_STATUSES.PENDING_PARENT },
-        {
-          $set: {
-            status: LEAVE_STATUSES.PARENT_VERIFIED,
-            parentVerifiedAt: now,
-            parentVerificationMethod: 'Parent Portal OTP',
-            parentVerifiedBy: parentTitle,
-            parentVerificationNotes: remarks || 'Approved by guardian via OTP.',
-          },
-          $push: { history: { stage: 'Parent Verification', timestamp: now, note: `Approved via Parent Portal OTP by ${parentTitle}. Forwarded to Hostel Warden.` } },
-        },
-        { new: true }
-      );
-      if (!updated) {
-        return res.status(409).json({
-          status: 'error',
-          message: 'Conflict: A decision has already been recorded for this application.',
-        });
-      }
-      return res.status(200).json({ success: true, data: updated });
-    } else if (decision === 'reject') {
-      if (!remarks || typeof remarks !== 'string' || remarks.trim().length < 5) {
-        return res.status(400).json({
-          status: 'error',
-          message: 'A non-empty rejection reason of at least 5 characters is required.',
-        });
-      }
-      const updated = await LeaveApplication.findOneAndUpdate(
-        { _id: app._id, status: LEAVE_STATUSES.PENDING_PARENT },
-        {
-          $set: {
-            status: LEAVE_STATUSES.REJECTED,
-            rejectedAt: now,
-            rejectedBy: parentTitle,
-            rejectionReason: remarks.trim(),
-          },
-          $push: { history: { stage: 'Rejected', timestamp: now, note: `Rejected by Parent/Guardian (${req.user.name}): ${remarks.trim()}` } },
-        },
-        { new: true }
-      );
-      if (!updated) {
-        return res.status(409).json({
-          status: 'error',
-          message: 'Conflict: A decision has already been recorded for this application.',
-        });
-      }
-      return res.status(200).json({ success: true, data: updated });
-    } else {
-      return res.status(400).json({
-        status: 'error',
-        message: 'Invalid decision. Must be "approve" or "reject".',
-      });
-    }
-  } catch (error) {
-    next(error);
-  }
-};
-  try {
-    const { decision, remarks = '', otpVerified = false } = req.body || {};
-    const app = await findApplication(req.params.id);
-
-    if (!app) {
-      return res.status(404).json({
-        status: 'error',
-        message: `Application ${req.params.id} not found.`,
-      });
-    }
-
-    // Ownership check: Parent must be linked to this student
-    const linked = (req.user.parentStudentIds || []).map((id) => id.toString());
-    if (!linked.includes(app.student.toString())) {
-      return res.status(403).json({
-        status: 'error',
-        message: 'Access Denied: You cannot respond to a request for an unlinked student.',
-      });
-    }
-
-    // State check
-    if (app.parentVerifiedAt || app.status === LEAVE_STATUSES.REJECTED) {
-      return res.status(400).json({
-        status: 'error',
-        message: 'A decision has already been submitted for this leave application.',
-      });
-    }
-
-    if (app.status !== LEAVE_STATUSES.PENDING_PARENT) {
-      return res.status(400).json({
-        status: 'error',
-        message: 'Application is not awaiting parent verification.',
-      });
-    }
-
-    const now = new Date();
-    const parentTitle = `${req.user.name} (${req.user.relationship || 'Guardian'})`;
-
-    if (decision === 'approve') {
-      if (!otpVerified) {
-        return res.status(400).json({
-          status: 'error',
-          message: 'OTP verification is required before approving a leave request.',
-        });
-      }
-
-      // Atomic conditional update ensuring still in PENDING_PARENT
-      const updated = await LeaveApplication.findOneAndUpdate(
-        {
-          _id: app._id,
-          status: LEAVE_STATUSES.PENDING_PARENT,
-        },
         {
           $set: {
             status: LEAVE_STATUSES.PARENT_VERIFIED,
@@ -570,25 +440,16 @@ export const parentRespond = async (req, res, next) => {
           message: 'Conflict: A decision has already been recorded for this application.',
         });
       }
-
-      return res.status(200).json({
-        success: true,
-        data: updated,
-      });
+      return res.status(200).json({ success: true, data: updated });
     } else if (decision === 'reject') {
       if (!remarks || typeof remarks !== 'string' || remarks.trim().length < 5) {
         return res.status(400).json({
           status: 'error',
-          message: 'A non-empty rejection reason of at least 5 characters is required.',
+          message: 'A non‑empty rejection reason of at least 5 characters is required.',
         });
       }
-
-      // Atomic conditional update for rejection
       const updated = await LeaveApplication.findOneAndUpdate(
-        {
-          _id: app._id,
-          status: LEAVE_STATUSES.PENDING_PARENT,
-        },
+        { _id: app._id, status: LEAVE_STATUSES.PENDING_PARENT },
         {
           $set: {
             status: LEAVE_STATUSES.REJECTED,
@@ -606,18 +467,13 @@ export const parentRespond = async (req, res, next) => {
         },
         { new: true }
       );
-
       if (!updated) {
         return res.status(409).json({
           status: 'error',
           message: 'Conflict: A decision has already been recorded for this application.',
         });
       }
-
-      return res.status(200).json({
-        success: true,
-        data: updated,
-      });
+      return res.status(200).json({ success: true, data: updated });
     } else {
       return res.status(400).json({
         status: 'error',
@@ -632,7 +488,6 @@ export const parentRespond = async (req, res, next) => {
 /**
  * POST /api/leaves/:id/approve-warden
  * Warden approval forwards application to Head Warden.
- * Uses atomic conditional update to eliminate race conditions.
  */
 export const approveByWarden = async (req, res, next) => {
   try {
@@ -661,8 +516,11 @@ export const approveByWarden = async (req, res, next) => {
       });
     }
 
-    // Invariant: Parent verification must precede warden recommendation
-    if (!app.parentVerifiedAt && app.status === LEAVE_STATUSES.PENDING_PARENT) {
+    // ---------- Invariant ----------
+    // Parent verification (OTP) must be completed before a warden can recommend.
+    // The application should be in status PARENT_VERIFIED and have a non‑null
+    // parentVerifiedAt timestamp.
+    if (app.status !== LEAVE_STATUSES.PARENT_VERIFIED || !app.parentVerifiedAt) {
       return res.status(400).json({
         status: 'error',
         message: 'Parent verification must be completed before Warden recommendation.',
@@ -677,14 +535,8 @@ export const approveByWarden = async (req, res, next) => {
     }
 
     const now = new Date();
-
-    // Atomic conditional update ensuring state is still PARENT_VERIFIED and unapproved by warden
     const updated = await LeaveApplication.findOneAndUpdate(
-      {
-        _id: app._id,
-        wardenApprovedAt: null,
-        status: LEAVE_STATUSES.PARENT_VERIFIED,
-      },
+      { _id: app._id, wardenApprovedAt: null, status: LEAVE_STATUSES.PARENT_VERIFIED },
       {
         $set: {
           status: LEAVE_STATUSES.PENDING_HEAD_WARDEN,
@@ -710,10 +562,7 @@ export const approveByWarden = async (req, res, next) => {
       });
     }
 
-    return res.status(200).json({
-      success: true,
-      data: updated,
-    });
+    return res.status(200).json({ success: true, data: updated });
   } catch (error) {
     next(error);
   }
@@ -721,15 +570,13 @@ export const approveByWarden = async (req, res, next) => {
 
 /**
  * POST /api/leaves/:id/approve-head-warden
- * Head Warden final approval: generates cryptographically secure Leave Pass and token.
- * Uses atomic conditional update to guarantee token uniqueness and single approval.
+ * Final approval – generates QR Pass.
  */
 export const approveByHeadWarden = async (req, res, next) => {
-  const mongoose = await import('mongoose');
-  const { generatePass } = await import('../services/qrPass.service.js');
   try {
     const { remarks = 'Approved. Obey hostel return curfew.' } = req.body || {};
     const app = await findApplication(req.params.id);
+    const { generatePass } = await import('../services/qrPass.service.js');
 
     if (!app) {
       return res.status(404).json({
@@ -745,8 +592,7 @@ export const approveByHeadWarden = async (req, res, next) => {
       });
     }
 
-    // Invariant: Warden recommendation required before final Head Warden approval
-    if (app.status !== LEAVE_STATUSES.PENDING_HEAD_WARDEN && !app.wardenApprovedAt) {
+    if (app.status !== LEAVE_STATUSES.PENDING_HEAD_WARDEN || !app.wardenApprovedAt) {
       return res.status(400).json({
         status: 'error',
         message: 'Warden recommendation is required prior to final Head Warden approval.',
@@ -760,56 +606,23 @@ export const approveByHeadWarden = async (req, res, next) => {
       });
     }
 
-    // Start a session to combine pass generation and application update atomically
     const session = await mongoose.startSession();
     try {
-      let plainToken;
       const now = new Date();
       await session.withTransaction(async () => {
-        // Re‑fetch within transaction to ensure consistent state
         const appInTx = await LeaveApplication.findOne({
           _id: app._id,
           headWardenApprovedAt: null,
           status: LEAVE_STATUSES.PENDING_HEAD_WARDEN,
         }).session(session);
+
         if (!appInTx) {
           throw new Error('Application state changed during approval');
         }
-        // Generate secure QR pass using the same session
-        plainToken = await generatePass(appInTx._id, {}, session);
-        // Update application atomically (no legacy token fields)
-        const updateResult = await LeaveApplication.updateOne(
-          { _id: appInTx._id, headWardenApprovedAt: null, status: LEAVE_STATUSES.PENDING_HEAD_WARDEN },
-          {
-            $set: {
-              status: LEAVE_STATUSES.APPROVED,
-              headWardenApprovedAt: now,
-              headWardenApprovedBy: req.user.name,
-              headWardenRemarks: remarks,
-            },
-            $push: {
-              history: {
-                $each: [
-                  {
-                    stage: 'Head Warden Approval',
-                    timestamp: now,
-                    note: `Final Approval granted by ${req.user.name}: ${remarks}`,
-                  },
-                  {
-                    stage: 'Leave Pass Generated',
-                    timestamp: now,
-                    note: `Digital Pass issued`,
-                  },
-                ],
-              },
-            },
-          },
-          { session }
-        );
-        if (updateResult.matchedCount === 0) {
-          // No document matched – likely concurrent state change.
-          throw new Error('ApprovalConflict');
-        }
+
+        const plainToken = await generatePass(appInTx._id, {}, session);
+
+        await LeaveApplication.updateOne(
           { _id: appInTx._id, headWardenApprovedAt: null, status: LEAVE_STATUSES.PENDING_HEAD_WARDEN },
           {
             $set: {
@@ -838,13 +651,9 @@ export const approveByHeadWarden = async (req, res, next) => {
           { session }
         );
       });
-      // Fetch updated application to return to client (without exposing token)
+
       const updated = await LeaveApplication.findById(app._id);
-      return res.status(200).json({
-        success: true,
-        data: updated,
-        // Plain token can be sent to the client if needed (omitted per spec)
-      });
+      return res.status(200).json({ success: true, data: updated });
     } finally {
       await session.endSession();
     }
@@ -852,99 +661,10 @@ export const approveByHeadWarden = async (req, res, next) => {
     next(error);
   }
 };
-  try {
-    const { remarks = 'Approved. Obey hostel return curfew.' } = req.body || {};
-    const app = await findApplication(req.params.id);
-
-    if (!app) {
-      return res.status(404).json({
-        status: 'error',
-        message: `Application ${req.params.id} not found.`,
-      });
-    }
-
-    if (app.status === LEAVE_STATUSES.REJECTED) {
-      return res.status(400).json({
-        status: 'error',
-        message: 'Cannot approve a rejected application.',
-      });
-    }
-
-    // Invariant: Warden recommendation required before final Head Warden approval
-    if (app.status !== LEAVE_STATUSES.PENDING_HEAD_WARDEN && !app.wardenApprovedAt) {
-      return res.status(400).json({
-        status: 'error',
-        message: 'Warden recommendation is required prior to final Head Warden approval.',
-      });
-    }
-
-    if (app.status === LEAVE_STATUSES.APPROVED || app.leaveToken) {
-      return res.status(400).json({
-        status: 'error',
-        message: 'Final approval has already been granted for this application.',
-      });
-    }
-
-    const token = LeaveApplication.generateLeaveToken();
-    const now = new Date();
-    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-
-    // Atomic conditional update ensuring still in PENDING_HEAD_WARDEN
-    const updated = await LeaveApplication.findOneAndUpdate(
-      {
-        _id: app._id,
-        headWardenApprovedAt: null,
-        status: LEAVE_STATUSES.PENDING_HEAD_WARDEN,
-      },
-      {
-        $set: {
-          status: LEAVE_STATUSES.APPROVED,
-          headWardenApprovedAt: now,
-          headWardenApprovedBy: req.user.name,
-          headWardenRemarks: remarks,
-          leaveToken: token,
-          tokenExpiresAt: expiresAt,
-        },
-        $push: {
-          history: {
-            $each: [
-              {
-                stage: 'Head Warden Approval',
-                timestamp: now,
-                note: `Final Approval granted by ${req.user.name}: ${remarks}`,
-              },
-              {
-                stage: 'Leave Pass Generated',
-                timestamp: now,
-                note: `Digital Pass issued with secure Token: ${token}`,
-              },
-            ],
-          },
-        },
-      },
-      { new: true }
-    );
-
-    if (!updated) {
-      return res.status(409).json({
-        status: 'error',
-        message: 'Conflict: Final approval has already been granted or application state has changed.',
-      });
-    }
-
-    return res.status(200).json({
-      success: true,
-      data: updated,
-    });
-  } catch (error) {
-    next(error);
-  }
-};
 
 /**
  * POST /api/leaves/:id/reject
- * Reject application with mandatory recorded reason.
- * Uses atomic conditional update to ensure application cannot be rejected once student has exited.
+ * Reject application with mandatory reason.
  */
 export const rejectApplication = async (req, res, next) => {
   try {
@@ -963,14 +683,6 @@ export const rejectApplication = async (req, res, next) => {
       return res.status(404).json({
         status: 'error',
         message: `Application ${req.params.id} not found.`,
-      });
-    }
-
-    // Warden hostel jurisdiction check
-    if (req.user.role === 'warden' && req.user.hostel && app.hostel !== req.user.hostel) {
-      return res.status(403).json({
-        status: 'error',
-        message: `Access Denied: You are assigned to ${req.user.hostel} and cannot process requests for ${app.hostel}.`,
       });
     }
 
@@ -998,17 +710,10 @@ export const rejectApplication = async (req, res, next) => {
     const now = new Date();
     const rejectedBy = `${req.user.name} (${req.user.role === 'head_warden' ? 'Head Warden' : 'Warden'})`;
 
-    // Atomic conditional update ensuring not in EXIT_RECORDED or COMPLETED
     const updated = await LeaveApplication.findOneAndUpdate(
       {
         _id: app._id,
-        status: {
-          $nin: [
-            LEAVE_STATUSES.REJECTED,
-            LEAVE_STATUSES.EXIT_RECORDED,
-            LEAVE_STATUSES.COMPLETED,
-          ],
-        },
+        status: { $nin: [LEAVE_STATUSES.REJECTED, LEAVE_STATUSES.EXIT_RECORDED, LEAVE_STATUSES.COMPLETED] },
       },
       {
         $set: {
@@ -1035,10 +740,7 @@ export const rejectApplication = async (req, res, next) => {
       });
     }
 
-    return res.status(200).json({
-      success: true,
-      data: updated,
-    });
+    return res.status(200).json({ success: true, data: updated });
   } catch (error) {
     next(error);
   }
@@ -1046,8 +748,7 @@ export const rejectApplication = async (req, res, next) => {
 
 /**
  * GET /api/leaves/validate-token/:token
- * Security terminal scans or looks up a pass by token or application ID.
- * Enforces token expiration and avoids disclosing sensitive student PII.
+ * Security terminal scans or looks up a pass by token.
  */
 export const validatePassToken = async (req, res, next) => {
   try {
@@ -1152,8 +853,7 @@ export const validatePassToken = async (req, res, next) => {
 
 /**
  * POST /api/leaves/:id/record-exit
- * Security terminal logs student exit through campus gate.
- * Enforces token expiration and atomic conditional state update.
+ * Security terminal logs student exit.
  */
 export const recordExit = async (req, res, next) => {
   try {
@@ -1204,14 +904,8 @@ export const recordExit = async (req, res, next) => {
     }
 
     const now = new Date();
-
-    // Atomic conditional update ensuring pass is APPROVED and exit has not been logged concurrently
     const updated = await LeaveApplication.findOneAndUpdate(
-      {
-        _id: app._id,
-        status: LEAVE_STATUSES.APPROVED,
-        exitRecordedAt: null,
-      },
+      { _id: app._id, status: LEAVE_STATUSES.APPROVED, exitRecordedAt: null },
       {
         $set: {
           status: LEAVE_STATUSES.EXIT_RECORDED,
@@ -1237,10 +931,7 @@ export const recordExit = async (req, res, next) => {
       });
     }
 
-    return res.status(200).json({
-      success: true,
-      data: updated,
-    });
+    return res.status(200).json({ success: true, data: updated });
   } catch (error) {
     next(error);
   }
@@ -1248,8 +939,7 @@ export const recordExit = async (req, res, next) => {
 
 /**
  * POST /api/leaves/:id/record-return
- * Security terminal logs student return to campus and marks cycle Completed.
- * Uses atomic conditional update to prevent double-return logging.
+ * Security terminal logs student return and marks cycle Completed.
  */
 export const recordReturn = async (req, res, next) => {
   try {
@@ -1278,14 +968,8 @@ export const recordReturn = async (req, res, next) => {
     }
 
     const now = new Date();
-
-    // Atomic conditional update ensuring student has exited and has not already returned
     const updated = await LeaveApplication.findOneAndUpdate(
-      {
-        _id: app._id,
-        status: LEAVE_STATUSES.EXIT_RECORDED,
-        returnRecordedAt: null,
-      },
+      { _id: app._id, status: LEAVE_STATUSES.EXIT_RECORDED, returnRecordedAt: null },
       {
         $set: {
           status: LEAVE_STATUSES.COMPLETED,
@@ -1321,10 +1005,7 @@ export const recordReturn = async (req, res, next) => {
       });
     }
 
-    return res.status(200).json({
-      success: true,
-      data: updated,
-    });
+    return res.status(200).json({ success: true, data: updated });
   } catch (error) {
     next(error);
   }

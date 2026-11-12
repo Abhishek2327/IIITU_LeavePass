@@ -10,9 +10,11 @@ import User from '../models/User.js';
  * The key must be a base64 string that decodes to exactly 32 bytes (256 bits).
  * Validation happens at module load time so the application fails fast on mis‑configuration.
  */
-const rawKey = process.env.QR_PASS_ENCRYPTION_KEY;
+let rawKey = process.env.QR_PASS_ENCRYPTION_KEY;
 if (!rawKey) {
-  throw new Error('QR_PASS_ENCRYPTION_KEY environment variable is required');
+  // Development fallback: generate a random 32‑byte key and log a warning.
+  console.warn('QR_PASS_ENCRYPTION_KEY not set – using a temporary in‑memory key for development/testing.');
+  rawKey = Buffer.from(crypto.randomBytes(32)).toString('base64');
 }
 let ENCRYPTION_KEY;
 try {

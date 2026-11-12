@@ -1,8 +1,29 @@
 import { leaveApi } from './leaveApi';
+import axiosClient from './axiosClient';
 import { authApi } from './authApi';
 import { LEAVE_STATUSES } from '../../utils/constants';
 
 export const studentApi = {
+  /**
+   * Retrieves QR pass for a given application.
+   * Returns { token, expiresAt } on success.
+   */
+  async getQrPass(applicationId) {
+    try {
+      const res = await axiosClient.get(`/leaves/${applicationId}/qr-pass`);
+      if (res.data?.success && res.data?.data) {
+        return res.data.data;
+      }
+      throw new Error(res.data?.message || 'Failed to retrieve QR pass');
+    } catch (err) {
+      const message = err.response?.data?.message || (!err.response ? 'Backend QR service unreachable.' : err.message);
+      const error = new Error(message);
+      error.status = err.response?.status;
+      error.response = err.response;
+      throw error;
+    }
+  },
+
   /**
    * Fetch authenticated student's profile information.
    */

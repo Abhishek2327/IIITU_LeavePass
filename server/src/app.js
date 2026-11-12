@@ -5,6 +5,8 @@ import healthRoutes from './routes/health.routes.js';
 import authRoutes from './routes/auth.routes.js';
 import parentRoutes from './routes/parent.routes.js';
 import leaveRoutes from './routes/leave.routes.js';
+
+import qrRoutes from './routes/qr.routes.js';
 import { notFound } from './middleware/notFound.js';
 import { errorHandler } from './middleware/errorHandler.js';
 
@@ -63,7 +65,9 @@ app.use('/api/parent', parentRoutes);
 // ============================================================================
 // Fallback & Centralized Error Handling
 // ============================================================================
+app.use('/api/leaves', leaveRoutes);
+app.use('/api/qr', qrRoutes);
+
 app.use(notFound);
 app.use(errorHandler);
-
 export default app;

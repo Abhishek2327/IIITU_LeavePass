@@ -127,7 +127,7 @@ describe('ScanQR component', () => {
     const btn = screen.getByRole('button', { name: /Scan/i });
     fireEvent.click(btn);
     fireEvent.click(btn);
-    await waitFor(() => expect(securityApi.scanQrReq?.).toBeUndefined(), { timeout: 500 }).catch(() => {});
+    await waitFor(() => expect(securityApi.scanQrPass).toHaveBeenCalledTimes(1));
     expect(securityApi.scanQrPass).toHaveBeenCalledTimes(1);
   });
 
