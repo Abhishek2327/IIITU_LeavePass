@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import mongoose from 'mongoose';
 
 // Test‑only injection point for simulating failures inside the transaction.
 // When set to a function, it will be invoked after the LeaveApplication update
@@ -53,116 +54,148 @@ export const scanQrPass = async (req, res, next) => {
     const guardId = req.user._id;
 
     // ------------ Transaction for exit/return recording ------------
+    const executeScan = async (session = null) => {
+      const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+      const passQuery = QrPass.findOne({
+        tokenHash,
+        revokedAt: null,
+        expiresAt: { $gt: new Date() },
+      }).populate('application');
+      if (session) passQuery.session(session);
+      const pass = await passQuery;
+      if (!pass) {
+        const err = new Error('Invalid or expired QR token');
+        err.statusCode = 400;
+        throw err;
+      }
+
+      const appQuery = LeaveApplication.findById(pass.application._id);
+      if (session) appQuery.session(session);
+      const app = await appQuery;
+      if (!app) {
+        const err = new Error('Linked leave application not found');
+        err.statusCode = 404;
+        throw err;
+      }
+      if (String(app.student) !== String(pass.student)) {
+        const err = new Error('QR token does not belong to the claimed student');
+        err.statusCode = 403;
+        throw err;
+      }
+      if (
+        [LEAVE_STATUSES.REJECTED, LEAVE_STATUSES.CANCELLED, LEAVE_STATUSES.COMPLETED].includes(
+          app.status
+        )
+      ) {
+        const err = new Error('Leave application is not eligible for scanning');
+        err.statusCode = 400;
+        throw err;
+      }
+
+      const now = new Date();
+      let action = null;
+      let update = {};
+      const historyEntry = {
+        stage: '',
+        timestamp: now,
+        note: `Scanned at gate ${trimmedGate}`,
+      };
+
+      if (!app.exitRecordedAt) {
+        action = 'EXIT_RECORDED';
+        update = {
+          exitRecordedAt: now,
+          exitGate: trimmedGate,
+          exitSecurityGuard: guardId,
+          status: LEAVE_STATUSES.EXIT_RECORDED,
+        };
+        historyEntry.stage = 'Exit Recorded';
+      } else if (!app.returnRecordedAt) {
+        action = 'RETURN_RECORDED';
+        update = {
+          returnRecordedAt: now,
+          returnGate: trimmedGate,
+          returnSecurityGuard: guardId,
+          status: LEAVE_STATUSES.RETURNED,
+        };
+        historyEntry.stage = 'Return Recorded';
+      } else {
+        const err = new Error('QR token has already been used for return');
+        err.statusCode = 400;
+        throw err;
+      }
+
+      const conditionalFilter = { _id: app._id };
+      if (action === 'EXIT_RECORDED') {
+        conditionalFilter.exitRecordedAt = null;
+      } else {
+        conditionalFilter.returnRecordedAt = null;
+      }
+
+      const result = await LeaveApplication.updateOne(
+        conditionalFilter,
+        {
+          $set: update,
+          $push: { history: historyEntry },
+        },
+        session ? { session } : {}
+      );
+      if (result.modifiedCount === 0) {
+        const err = new Error('Concurrent scan conflict – another guard already recorded this movement');
+        err.statusCode = 409;
+        throw err;
+      }
+
+      if (process.env.NODE_ENV === 'test' && typeof __injectFailure === 'function') {
+        await __injectFailure();
+      }
+      if (action === 'RETURN_RECORDED') {
+        await QrPass.updateOne(
+          { _id: pass._id },
+          { $set: { revokedAt: now } },
+          session ? { session } : {}
+        );
+      }
+
+      return {
+        success: true,
+        action,
+        message:
+          action === 'EXIT_RECORDED'
+            ? 'Student exit recorded successfully'
+            : 'Student return recorded successfully',
+        application: {
+          id: app.applicationId,
+          studentName: app.studentName,
+          studentId: app.studentId,
+          status: update.status,
+          gate: trimmedGate,
+          recordedAt: now.toISOString(),
+        },
+      };
+    };
+
+    let responsePayload;
     const session = await mongoose.startSession();
     try {
       await session.withTransaction(async () => {
-        // Re-fetch the pass with the session to guarantee consistency
-        const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
-        const pass = await QrPass.findOne({
-          tokenHash,
-          revokedAt: null,
-          expiresAt: { $gt: new Date() },
-        })
-          .session(session)
-          .populate('application');
-        if (!pass) {
-          throw new Error('Invalid or expired QR token');
-        }
-        const app = await LeaveApplication.findById(pass.application._id).session(session);
-        if (!app) {
-          throw new Error('Linked leave application not found');
-        }
-        // Verify student association matches the pass' stored student reference
-        if (String(app.student) !== String(pass.student)) {
-          throw new Error('QR token does not belong to the claimed student');
-        }
-        // Disallow scans for applications not in a state that allows movement
-        if ([LEAVE_STATUSES.REJECTED, LEAVE_STATUSES.CANCELLED, LEAVE_STATUSES.COMPLETED].includes(app.status)) {
-          throw new Error('Leave application is not eligible for scanning');
-        }
-
-        const now = new Date();
-        let action = null;
-        let update = {};
-        const historyEntry = {
-          stage: '',
-          timestamp: now,
-          note: `Scanned at gate ${trimmedGate}`,
-        };
-
-        // Determine whether this is an exit or a return based on existing fields
-        if (!app.exitRecordedAt) {
-          // First scan = exit
-          action = 'EXIT_RECORDED';
-          update = {
-            exitRecordedAt: now,
-            exitGate: trimmedGate,
-            exitSecurityGuard: guardId,
-            status: LEAVE_STATUSES.EXIT_RECORDED,
-          };
-          historyEntry.stage = 'Exit Recorded';
-        } else if (!app.returnRecordedAt) {
-          // Second scan = return
-          action = 'RETURN_RECORDED';
-          update = {
-            returnRecordedAt: now,
-            returnGate: trimmedGate,
-            returnSecurityGuard: guardId,
-            status: LEAVE_STATUSES.RETURNED,
-          };
-          historyEntry.stage = 'Return Recorded';
-        } else {
-          throw new Error('QR token has already been used for return');
-        }
-
-        // Conditional update ensures concurrency safety: we only update if the fields we expect are still null
-        const conditionalFilter = {
-          _id: app._id,
-        };
-        if (action === 'EXIT_RECORDED') {
-          conditionalFilter.exitRecordedAt = null;
-        } else {
-          // return
-          conditionalFilter.returnRecordedAt = null;
-        }
-
-        const result = await LeaveApplication.updateOne(conditionalFilter, {
-          $set: update,
-          $push: { history: historyEntry },
-        })
-          .session(session);
-        if (result.nModified === 0) {
-          // Conflict – another concurrent scan already performed the same action
-          throw new Error('Concurrent scan conflict – another guard already recorded this movement');
-        }
-
-        // Revoke pass only after a successful RETURN
-        // Test‑only failure injection point – runs inside the transaction.
-        if (process.env.NODE_ENV === 'test' && typeof __injectFailure === 'function') {
-          await __injectFailure();
-        }
-        if (action === 'RETURN_RECORDED') {
-          await QrPass.updateOne({ _id: pass._id }, { $set: { revokedAt: now } }).session(session);
-        }
-
-        // Respond after the transaction commits
-        res.status(200).json({
-          success: true,
-          action,
-          message: action === 'EXIT_RECORDED' ? 'Student exit recorded successfully' : 'Student return recorded successfully',
-          application: {
-            id: app.applicationId,
-            studentName: app.studentName,
-            studentId: app.studentId,
-            status: update.status,
-            gate: trimmedGate,
-            recordedAt: now.toISOString(),
-          },
-        });
+        responsePayload = await executeScan(session);
       });
+    } catch (txErr) {
+      const isStandaloneTxError =
+        txErr?.code === 20 ||
+        (typeof txErr?.message === 'string' &&
+          txErr.message.includes('Transaction numbers are only allowed'));
+      if (isStandaloneTxError) {
+        responsePayload = await executeScan(null);
+      } else {
+        throw txErr;
+      }
     } finally {
       await session.endSession();
     }
+
+    return res.status(200).json(responsePayload);
   } catch (err) {
     // Ensure any unexpected error is passed to the global error handler
     next(err);

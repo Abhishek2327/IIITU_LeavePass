@@ -3,6 +3,7 @@ import { BaseModal } from '../modals/BaseModal';
 import { Button } from '../common/Button';
 import { FormInput } from '../forms/FormInput';
 import { Textarea } from '../forms/Textarea';
+import { realParentApi } from '../../services/api/realParentApi';
 import {
   ShieldCheck,
   Smartphone,
@@ -74,52 +75,88 @@ export const ParentOtpVerificationModal = ({
     parent?.maskedContact ||
     (parent?.mobile ? `******${parent.mobile.slice(-4)}` : '******5678');
 
-  // Trigger Send OTP
-  const handleSendOtp = () => {
+  // Trigger Send OTP via backend OTP challenge service
+  const handleSendOtp = async () => {
     setLoading(true);
-    setTimeout(() => {
-      setLoading(false);
-      setStep('otp_entry');
-      setCooldown(30);
-      setDemoNotice('Demo Mode: Verification code generated! Use demo OTP: 123456');
-      setOtp('123456'); // Pre-fill convenience for evaluation
-    }, 400);
-  };
-
-  // Resend OTP
-  const handleResendOtp = () => {
-    if (cooldown > 0) return;
-    setCooldown(30);
     setOtpError('');
-    setDemoNotice('Demo Mode: New simulated OTP dispatched! Use demo OTP: 123456');
+    try {
+      try {
+        await realParentApi.resendOtp(application.id);
+      } catch (resendErr) {
+        // If cooldown is active (429), an active challenge may already exist
+        if (resendErr?.status !== 429) {
+          throw resendErr;
+        }
+      }
+      const otpData = await realParentApi.getOtp(application.id);
+      setStep('otp_entry');
+      setCooldown(60);
+      setOtp('');
+      if (otpData?.otp) {
+        setDemoNotice(`Dev Mode: Generated OTP is ${otpData.otp}`);
+      } else {
+        setDemoNotice('Verification OTP sent to your registered phone.');
+      }
+    } catch (err) {
+      setOtpError(err.message || 'Failed to generate OTP');
+    } finally {
+      setLoading(false);
+    }
   };
 
-  // Verify OTP
+  // Resend OTP via backend
+  const handleResendOtp = async () => {
+    if (cooldown > 0) return;
+    setOtpError('');
+    setLoading(true);
+    try {
+      await realParentApi.resendOtp(application.id);
+      const otpData = await realParentApi.getOtp(application.id);
+      setCooldown(60);
+      setOtp('');
+      if (otpData?.otp) {
+        setDemoNotice(`Dev Mode: New OTP generated: ${otpData.otp}`);
+      } else {
+        setDemoNotice('New OTP dispatched to your registered phone.');
+      }
+    } catch (err) {
+      setOtpError(err.message || 'Failed to resend OTP');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Validate OTP format locally before moving to decision step
   const handleVerifyOtp = () => {
     setOtpError('');
-    if (!otp || otp.trim() !== '123456') {
-      setOtpError('Invalid OTP code. Please enter 123456 for demo verification.');
+    const trimmed = otp.trim();
+    if (!trimmed) {
+      setOtpError('OTP is required. Please enter the 6-digit verification code.');
+      return;
+    }
+    if (!/^\d{6}$/.test(trimmed)) {
+      setOtpError('OTP must be exactly 6 numeric digits.');
       return;
     }
 
-    setOtpSuccess(true);
-    setTimeout(() => {
-      setStep('decision');
-    }, 500);
+    setStep('decision');
   };
 
-  // Submit Approval
+  // Submit Approval with OTP to backend
   const handleApprove = async () => {
     setLoading(true);
+    setOtpError('');
     try {
       await onVerifyAndRespond({
         decision: 'approve',
         remarks: remarks.trim() || 'Parent verified and approved via OTP confirmation.',
+        otp: otp.trim(),
         otpVerified: true,
       });
       onClose();
     } catch (err) {
-      console.error(err);
+      setOtpError(err.message || 'OTP verification failed');
+      setStep('otp_entry');
     } finally {
       setLoading(false);
     }
@@ -135,18 +172,21 @@ export const ParentOtpVerificationModal = ({
     setStep('confirm_reject');
   };
 
-  // Submit Rejection
+  // Submit Rejection with OTP to backend
   const handleConfirmReject = async () => {
     setLoading(true);
+    setOtpError('');
     try {
       await onVerifyAndRespond({
         decision: 'reject',
         remarks: rejectionReason.trim(),
+        otp: otp.trim(),
         otpVerified: true,
       });
       onClose();
     } catch (err) {
-      console.error(err);
+      setOtpError(err.message || 'OTP verification failed');
+      setStep('otp_entry');
     } finally {
       setLoading(false);
     }
@@ -212,6 +252,12 @@ export const ParentOtpVerificationModal = ({
               </div>
             </div>
 
+            {otpError && (
+              <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 font-medium">
+                {otpError}
+              </div>
+            )}
+
             <div className="flex items-center justify-end gap-3 pt-2">
               <Button variant="secondary" onClick={onClose}>
                 Cancel
@@ -264,10 +310,10 @@ export const ParentOtpVerificationModal = ({
                   setOtpError('');
                 }}
                 maxLength={6}
-                placeholder="123456"
+                placeholder="Enter 6-digit OTP"
                 icon={KeyRound}
                 error={otpError}
-                hint="For evaluation, demo code is 123456"
+                hint="Enter the 6-digit verification code generated for this request"
               />
             </div>
 
@@ -309,7 +355,7 @@ export const ParentOtpVerificationModal = ({
                 variant="primary"
                 onClick={handleVerifyOtp}
                 icon={CheckCircle2}
-                disabled={otp.length !== 6 || otpSuccess}
+                disabled={otpSuccess || loading}
               >
                 Verify OTP
               </Button>
@@ -403,6 +449,12 @@ export const ParentOtpVerificationModal = ({
               </span>
               <p className="text-slate-900 font-medium italic">"{rejectionReason}"</p>
             </div>
+
+            {otpError && (
+              <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-700 font-medium">
+                {otpError}
+              </div>
+            )}
 
             <div className="flex items-center justify-end gap-3 pt-2">
               <Button variant="secondary" onClick={() => setStep('decision')}>

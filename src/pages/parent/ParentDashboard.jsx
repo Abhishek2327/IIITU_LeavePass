@@ -65,23 +65,25 @@ export const ParentDashboard = () => {
     setIsVerifyModalOpen(true);
   };
 
-  const handleVerificationResponse = async ({ decision, remarks, otpVerified }) => {
+  const handleVerificationResponse = async ({ decision, remarks, otp, otpVerified }) => {
     if (!selectedVerifyApp) return;
     try {
       const updated = await parentApi.respondToRequest({
         applicationId: selectedVerifyApp.id,
         decision,
         remarks,
+        otp,
         otpVerified,
       });
 
+      const displayId = updated?.applicationId || updated?.id || selectedVerifyApp.applicationId || selectedVerifyApp.id;
       showToast({
         type: decision === 'approve' ? 'success' : 'warning',
         title: decision === 'approve' ? 'Consent Approved' : 'Request Rejected',
         message:
           decision === 'approve'
-            ? `Leave application ${updated.id} was verified via OTP and forwarded to Hostel Warden.`
-            : `Leave application ${updated.id} was marked as Rejected.`,
+            ? `Leave application ${displayId} was verified via OTP and forwarded to Hostel Warden.`
+            : `Leave application ${displayId} was marked as Rejected.`,
       });
 
       await loadData();
@@ -91,6 +93,7 @@ export const ParentDashboard = () => {
         title: 'Action Failed',
         message: err.message,
       });
+      throw err;
     }
   };
 
@@ -171,7 +174,7 @@ export const ParentDashboard = () => {
             </div>
           ))}
             </div>
-            ) : (
+          ) : (
             <div className="bg-emerald-50/70 border border-emerald-200/80 rounded-2xl p-4 flex items-center justify-between gap-4 text-xs">
               <div className="flex items-center gap-3">
                 <div className="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
@@ -193,7 +196,7 @@ export const ParentDashboard = () => {
                 Review History
               </Button>
             </div>
-            )
+            )}
 
             {/* 4 Dashboard Statistics Cards */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -290,7 +293,7 @@ export const ParentDashboard = () => {
                       </div>
                     ))}
                   </div>
-                )}
+                ) }
               </div>
 
               {/* Right 1 Col: Parent Quick Guide & Safety Assurance */}
@@ -344,7 +347,7 @@ export const ParentDashboard = () => {
                 parent={parent}
                 onVerifyAndRespond={handleVerificationResponse}
               />
-            )}
+            ) }
           </div>
           );
 };

@@ -30,7 +30,7 @@ export const ApplicationDetail = () => {
       .then((app) => {
         if (!ignore) {
           setApplication(app);
-          if (app?.leaveToken) {
+          if (['Approved', 'Exit Recorded'].includes(app?.status) || app?.leaveToken) {
             setActiveView('pass');
           }
         }
@@ -66,7 +66,9 @@ export const ApplicationDetail = () => {
     );
   }
 
-  const hasPass = !!application.leaveToken;
+  const hasPass =
+    ['Approved', 'Exit Recorded', 'Returned', 'Completed'].includes(application.status) ||
+    !!application.leaveToken;
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto">
@@ -221,7 +223,7 @@ export const ApplicationDetail = () => {
                   <ShieldCheck className="w-10 h-10 text-emerald-600 mx-auto mb-2" />
                   <h4 className="text-sm font-bold text-emerald-900">Pass Issued & Ready</h4>
                   <p className="text-xs text-emerald-700 mt-1 mb-3">
-                    Token: <strong className="font-mono">{application.leaveToken}</strong>
+                    Digital QR Pass issued and ready for gate scan.
                   </p>
                   <Button
                     size="sm"

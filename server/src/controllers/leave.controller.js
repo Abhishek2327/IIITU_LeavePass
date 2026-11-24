@@ -606,57 +606,93 @@ export const approveByHeadWarden = async (req, res, next) => {
       });
     }
 
-    const session = await mongoose.startSession();
-    try {
-      const now = new Date();
-      await session.withTransaction(async () => {
-        const appInTx = await LeaveApplication.findOne({
+    const now = new Date();
+    const runApproval = async (session = null) => {
+      const appUpdate = await LeaveApplication.findOneAndUpdate(
+        {
           _id: app._id,
           headWardenApprovedAt: null,
           status: LEAVE_STATUSES.PENDING_HEAD_WARDEN,
-        }).session(session);
-
-        if (!appInTx) {
-          throw new Error('Application state changed during approval');
-        }
-
-        const plainToken = await generatePass(appInTx._id, {}, session);
-
-        await LeaveApplication.updateOne(
-          { _id: appInTx._id, headWardenApprovedAt: null, status: LEAVE_STATUSES.PENDING_HEAD_WARDEN },
-          {
-            $set: {
-              status: LEAVE_STATUSES.APPROVED,
-              headWardenApprovedAt: now,
-              headWardenApprovedBy: req.user.name,
-              headWardenRemarks: remarks,
-            },
-            $push: {
-              history: {
-                $each: [
-                  {
-                    stage: 'Head Warden Approval',
-                    timestamp: now,
-                    note: `Final Approval granted by ${req.user.name}: ${remarks}`,
-                  },
-                  {
-                    stage: 'Leave Pass Generated',
-                    timestamp: now,
-                    note: `Digital Pass issued`,
-                  },
-                ],
-              },
+        },
+        {
+          $set: {
+            status: LEAVE_STATUSES.APPROVED,
+            headWardenApprovedAt: now,
+            headWardenApprovedBy: req.user.name,
+            headWardenRemarks: remarks,
+          },
+          $push: {
+            history: {
+              $each: [
+                {
+                  stage: 'Head Warden Approval',
+                  timestamp: now,
+                  note: `Final Approval granted by ${req.user.name}: ${remarks}`,
+                },
+                {
+                  stage: 'Leave Pass Generated',
+                  timestamp: now,
+                  note: `Digital Pass issued`,
+                },
+              ],
             },
           },
-          { session }
-        );
-      });
+        },
+        { new: true, ...(session ? { session } : {}) }
+      );
 
-      const updated = await LeaveApplication.findById(app._id);
-      return res.status(200).json({ success: true, data: updated });
+      if (!appUpdate) {
+        const conflictErr = new Error('Application state changed during approval');
+        conflictErr.statusCode = 409;
+        throw conflictErr;
+      }
+
+      try {
+        const plainToken = await generatePass(appUpdate._id, {}, session);
+        const displayToken = `LP-${plainToken.slice(0, 8).toUpperCase()}`;
+        const tokenExpiresAt = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+        await LeaveApplication.updateOne(
+          { _id: appUpdate._id },
+          { $set: { leaveToken: displayToken, tokenExpiresAt } },
+          session ? { session } : {}
+        );
+      } catch (passErr) {
+        if (!session) {
+          await LeaveApplication.updateOne(
+            { _id: appUpdate._id, status: LEAVE_STATUSES.APPROVED },
+            {
+              $set: {
+                status: LEAVE_STATUSES.PENDING_HEAD_WARDEN,
+                headWardenApprovedAt: null,
+                headWardenApprovedBy: null,
+                headWardenRemarks: null,
+              },
+            }
+          );
+        }
+        throw passErr;
+      }
+    };
+
+    const session = await mongoose.startSession();
+    try {
+      await session.withTransaction(async () => runApproval(session));
+    } catch (txErr) {
+      const isStandaloneTxError =
+        txErr?.code === 20 ||
+        (typeof txErr?.message === 'string' &&
+          txErr.message.includes('Transaction numbers are only allowed'));
+      if (isStandaloneTxError) {
+        await runApproval(null);
+      } else {
+        throw txErr;
+      }
     } finally {
       await session.endSession();
     }
+
+    const updated = await LeaveApplication.findById(app._id);
+    return res.status(200).json({ success: true, data: updated });
   } catch (error) {
     next(error);
   }

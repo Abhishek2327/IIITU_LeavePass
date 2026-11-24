@@ -1,10 +1,7 @@
-import dotenv from 'dotenv';
+import 'dotenv/config';
 import app from './app.js';
 import { connectDB, disconnectDB, maskMongoUri } from './config/db.js';
 import { getJwtSecret } from './config/jwt.js';
-
-// Load environment variables from server/.env if present
-dotenv.config();
 
 // ============================================================================
 // Environment Validation

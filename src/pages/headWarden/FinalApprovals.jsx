@@ -213,7 +213,7 @@ export const FinalApprovals = () => {
           isOpen={!!justApprovedPass}
           onClose={() => setJustApprovedPass(null)}
           title="Leave Pass Generated Successfully!"
-          subtitle={`Leave Token #${justApprovedPass.leaveToken} is now active`}
+          subtitle={`Digital Leave Pass #${justApprovedPass.applicationId || justApprovedPass.id} issued`}
           maxWidth="max-w-md"
         >
           <div className="space-y-4">

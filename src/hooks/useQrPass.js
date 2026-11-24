@@ -47,8 +47,8 @@ export const useQrPass = (applicationId, fetchEnabled) => {
       const res = await studentApi.getQrPass(applicationId);
       // Guard against stale responses
       if (requestIdRef.current !== currentRequestId) return;
-      const token = res?.data?.token ?? null;
-      const expiry = res?.data?.expiresAt ?? null;
+      const token = res?.token ?? res?.data?.token ?? null;
+      const expiry = res?.expiresAt ?? res?.data?.expiresAt ?? null;
       setQrToken(token);
       setExpiresAt(expiry);
       setIsExpired(false);

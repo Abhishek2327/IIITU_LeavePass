@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import QrPass from '../models/QrPass.js';
 import LeaveApplication from '../models/LeaveApplication.js';
 import { decryptToken } from '../services/qrPass.service.js';
@@ -16,9 +17,13 @@ export async function getStudentQrPass(req, res) {
       return res.status(403).json({ success: false, message: 'Forbidden' });
     }
 
-    const applicationId = req.params.id;
-    // Verify the application belongs to the student and is approved
-    const application = await LeaveApplication.findById(applicationId);
+    const applicationId = req.params.id?.trim();
+    // Verify the application belongs to the student and is approved/active
+    const application = mongoose.Types.ObjectId.isValid(applicationId)
+      ? await LeaveApplication.findOne({
+          $or: [{ _id: applicationId }, { applicationId: applicationId.toUpperCase() }],
+        })
+      : await LeaveApplication.findOne({ applicationId: applicationId?.toUpperCase() });
     if (!application) {
       return res.status(404).json({ success: false, message: 'Not found' });
     }
@@ -26,7 +31,7 @@ export async function getStudentQrPass(req, res) {
       // Do not expose existence of another student's pass
       return res.status(404).json({ success: false, message: 'Not found' });
     }
-    if (application.status !== 'Approved') {
+    if (!['Approved', 'Exit Recorded'].includes(application.status)) {
       return res.status(404).json({ success: false, message: 'Not found' });
     }
 

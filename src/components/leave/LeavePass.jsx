@@ -1,16 +1,40 @@
 import React from 'react';
-import { formatDate } from '../../utils/helpers';
+import { QRCodeSVG } from 'qrcode.react';
+import { formatDate, formatDateTime } from '../../utils/helpers';
 import { Button } from '../common/Button';
-import { ShieldCheck, Printer, MapPin, Building2, AlertCircle } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import { useQrPass } from '../../hooks/useQrPass';
+import {
+  ShieldCheck,
+  Printer,
+  MapPin,
+  Building2,
+  AlertCircle,
+  RotateCcw,
+  CheckCircle2,
+  DoorOpen,
+  Lock,
+} from 'lucide-react';
 
 export const LeavePass = ({ application }) => {
+  const { user } = useAuth();
+  const isStudent = user?.role === 'student';
+  const passTargetId = application?._id || application?.id;
+  const isActivePassStatus = ['Approved', 'Exit Recorded'].includes(application?.status);
+  const isJourneyCompleted = ['Returned', 'Completed'].includes(application?.status);
+
+  // Only the authenticated student may retrieve the decrypted QR token
+  const fetchEnabled = Boolean(isStudent && passTargetId && isActivePassStatus);
+  const { qrToken, expiresAt, loading: qrLoading, error: qrError, isExpired, retry } = useQrPass(
+    passTargetId,
+    fetchEnabled
+  );
+
   if (!application) return null;
 
   const handlePrint = () => {
     window.print();
   };
-
-  const token = application.leaveToken || 'LP-PENDING';
 
   return (
     <div className="flex flex-col items-center">
@@ -33,7 +57,6 @@ export const LeavePass = ({ application }) => {
       >
         {/* Top Decorative Header */}
         <div className="bg-gradient-to-r from-blue-900 via-indigo-900 to-blue-800 text-white p-6 relative overflow-hidden">
-          {/* Subtle geometric circles */}
           <div className="absolute -right-8 -bottom-8 w-32 h-32 rounded-full bg-white/5 pointer-events-none" />
           <div className="absolute right-12 -top-8 w-24 h-24 rounded-full bg-white/5 pointer-events-none" />
 
@@ -50,12 +73,12 @@ export const LeavePass = ({ application }) => {
               </div>
             </div>
             <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-              IIITU VERIFIED
+              {application.status}
             </span>
           </div>
 
           <div className="mt-4 pt-3 border-t border-white/10 flex items-center justify-between text-xs text-blue-200">
-            <span>Pass ID: <strong className="text-white font-mono">{application.id}</strong></span>
+            <span>Pass ID: <strong className="text-white font-mono">{application.applicationId || application.id}</strong></span>
             <span>Issued: <strong className="text-white">{formatDate(application.headWardenApprovedAt || application.submittedAt)}</strong></span>
           </div>
         </div>
@@ -118,91 +141,109 @@ export const LeavePass = ({ application }) => {
           </div>
         </div>
 
-        {/* QR Code & Token Security Section */}
+        {/* Role-based QR Code & Security Section */}
         <div className="p-6 bg-white flex flex-col items-center text-center">
-          {/* High-Resolution Aesthetic SVG QR Code */}
-          <div className="p-4 bg-white border-2 border-slate-900/10 rounded-2xl shadow-inner mb-3">
-            <svg
-              className="w-40 h-40"
-              viewBox="0 0 160 160"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-            >
-              {/* QR Corner Alignment Boxes */}
-              <rect x="10" y="10" width="40" height="40" rx="6" fill="#0F172A" />
-              <rect x="18" y="18" width="24" height="24" rx="3" fill="white" />
-              <rect x="24" y="24" width="12" height="12" rx="2" fill="#2563EB" />
-
-              <rect x="110" y="10" width="40" height="40" rx="6" fill="#0F172A" />
-              <rect x="118" y="18" width="24" height="24" rx="3" fill="white" />
-              <rect x="124" y="24" width="12" height="12" rx="2" fill="#2563EB" />
-
-              <rect x="10" y="110" width="40" height="40" rx="6" fill="#0F172A" />
-              <rect x="18" y="118" width="24" height="24" rx="3" fill="white" />
-              <rect x="24" y="124" width="12" height="12" rx="2" fill="#2563EB" />
-
-              {/* Data Matrix Bits */}
-              <rect x="60" y="15" width="8" height="8" rx="1.5" fill="#0F172A" />
-              <rect x="75" y="15" width="8" height="8" rx="1.5" fill="#0F172A" />
-              <rect x="90" y="15" width="8" height="8" rx="1.5" fill="#0F172A" />
-              <rect x="60" y="30" width="8" height="8" rx="1.5" fill="#0F172A" />
-              <rect x="80" y="30" width="18" height="8" rx="1.5" fill="#0F172A" />
-              <rect x="60" y="45" width="20" height="8" rx="1.5" fill="#0F172A" />
-              <rect x="90" y="45" width="8" height="8" rx="1.5" fill="#0F172A" />
-
-              <rect x="15" y="60" width="8" height="8" rx="1.5" fill="#0F172A" />
-              <rect x="30" y="60" width="18" height="8" rx="1.5" fill="#0F172A" />
-              <rect x="60" y="60" width="12" height="12" rx="2" fill="#2563EB" />
-              <rect x="80" y="60" width="8" height="8" rx="1.5" fill="#0F172A" />
-              <rect x="100" y="60" width="20" height="8" rx="1.5" fill="#0F172A" />
-              <rect x="130" y="60" width="15" height="8" rx="1.5" fill="#0F172A" />
-
-              <rect x="15" y="75" width="15" height="8" rx="1.5" fill="#0F172A" />
-              <rect x="40" y="75" width="8" height="8" rx="1.5" fill="#0F172A" />
-              <rect x="75" y="75" width="18" height="8" rx="1.5" fill="#0F172A" />
-              <rect x="105" y="75" width="8" height="8" rx="1.5" fill="#0F172A" />
-              <rect x="125" y="75" width="20" height="8" rx="1.5" fill="#0F172A" />
-
-              <rect x="15" y="90" width="8" height="8" rx="1.5" fill="#0F172A" />
-              <rect x="30" y="90" width="10" height="8" rx="1.5" fill="#0F172A" />
-              <rect x="50" y="90" width="25" height="8" rx="1.5" fill="#0F172A" />
-              <rect x="85" y="90" width="12" height="8" rx="1.5" fill="#0F172A" />
-              <rect x="115" y="90" width="30" height="8" rx="1.5" fill="#0F172A" />
-
-              <rect x="60" y="110" width="15" height="8" rx="1.5" fill="#0F172A" />
-              <rect x="85" y="110" width="10" height="8" rx="1.5" fill="#0F172A" />
-              <rect x="110" y="110" width="15" height="8" rx="1.5" fill="#0F172A" />
-              <rect x="135" y="110" width="12" height="8" rx="1.5" fill="#0F172A" />
-
-              <rect x="60" y="125" width="8" height="8" rx="1.5" fill="#0F172A" />
-              <rect x="78" y="125" width="18" height="8" rx="1.5" fill="#0F172A" />
-              <rect x="105" y="125" width="8" height="8" rx="1.5" fill="#0F172A" />
-              <rect x="120" y="125" width="25" height="8" rx="1.5" fill="#0F172A" />
-
-              <rect x="60" y="140" width="22" height="8" rx="1.5" fill="#0F172A" />
-              <rect x="90" y="140" width="15" height="8" rx="1.5" fill="#0F172A" />
-              <rect x="115" y="140" width="8" height="8" rx="1.5" fill="#0F172A" />
-              <rect x="130" y="140" width="15" height="8" rx="1.5" fill="#0F172A" />
-            </svg>
-          </div>
-
-          {/* Token Display */}
-          <div className="flex flex-col items-center">
-            <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-              Security Token
-            </span>
-            <div className="mt-1 px-4 py-1.5 rounded-xl bg-slate-900 text-white font-mono text-base font-bold tracking-widest shadow-sm">
-              {token}
+          {isJourneyCompleted ? (
+            <div className="w-full space-y-3">
+              <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex flex-col items-center gap-1.5">
+                <CheckCircle2 className="w-8 h-8 text-emerald-600" />
+                <h4 className="text-sm font-bold text-emerald-900">Journey Completed</h4>
+                <p className="text-xs text-emerald-700">
+                  This leave pass has been used for exit and return and is now closed.
+                </p>
+              </div>
+              <div className="bg-slate-50 rounded-2xl border border-slate-200 p-3.5 text-xs space-y-2 text-left">
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500 flex items-center gap-1.5">
+                    <DoorOpen className="w-3.5 h-3.5 text-indigo-600" /> Exit Recorded:
+                  </span>
+                  <strong className="text-slate-800">
+                    {application.exitRecordedAt ? formatDateTime(application.exitRecordedAt) : 'Recorded'}
+                    {application.exitGate ? ` (${application.exitGate})` : ''}
+                  </strong>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-slate-500 flex items-center gap-1.5">
+                    <DoorOpen className="w-3.5 h-3.5 text-teal-600" /> Return Recorded:
+                  </span>
+                  <strong className="text-slate-800">
+                    {application.returnRecordedAt ? formatDateTime(application.returnRecordedAt) : 'Recorded'}
+                    {application.returnGate ? ` (${application.returnGate})` : ''}
+                  </strong>
+                </div>
+              </div>
             </div>
-            <p className="text-[11px] text-slate-400 mt-1">
-              Token expires: {formatDate(application.tokenExpiresAt || '2026-09-30')}
-            </p>
-          </div>
+          ) : !isStudent ? (
+            <div className="w-full space-y-3">
+              {isActivePassStatus ? (
+                <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 flex flex-col items-center gap-2">
+                  <ShieldCheck className="w-8 h-8 text-emerald-600" />
+                  <h4 className="text-sm font-bold text-emerald-900">Secure QR Pass Generated</h4>
+                  <p className="text-xs text-emerald-700">
+                    An encrypted cryptographic QR pass has been issued. Only the authenticated student can view the decrypted QR code.
+                  </p>
+                </div>
+              ) : (
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col items-center gap-2">
+                  <Lock className="w-7 h-7 text-slate-400" />
+                  <h4 className="text-sm font-bold text-slate-800">Pass Preview Only</h4>
+                  <p className="text-xs text-slate-500">
+                    A secure QR pass will be generated once Chief Warden final approval is granted.
+                  </p>
+                </div>
+              )}
+            </div>
+          ) : !isActivePassStatus ? (
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col items-center gap-2 w-full">
+              <Lock className="w-7 h-7 text-slate-400" />
+              <h4 className="text-sm font-bold text-slate-800">Pass Not Active</h4>
+              <p className="text-xs text-slate-500">
+                Current status: {application.status}. QR pass is available only after final approval.
+              </p>
+            </div>
+          ) : (
+            <>
+              <div className="p-4 bg-white border-2 border-slate-900/10 rounded-2xl shadow-inner mb-3 min-w-[192px] min-h-[192px] flex items-center justify-center">
+                {qrLoading ? (
+                  <div className="flex flex-col items-center gap-2 text-xs text-slate-500">
+                    <div className="w-7 h-7 border-3 border-blue-600 border-t-transparent rounded-full animate-spin" />
+                    <span>Decrypting pass...</span>
+                  </div>
+                ) : qrToken ? (
+                  <QRCodeSVG value={qrToken} size={160} level="M" />
+                ) : (
+                  <div className="flex flex-col items-center gap-2 text-xs text-rose-600 max-w-[160px]">
+                    <AlertCircle className="w-6 h-6" />
+                    <span>
+                      {isExpired
+                        ? 'QR pass expired.'
+                        : qrError?.message || 'Unable to retrieve secure QR pass.'}
+                    </span>
+                    <Button size="sm" variant="outline" icon={RotateCcw} onClick={retry}>
+                      Retry
+                    </Button>
+                  </div>
+                )}
+              </div>
 
-          <div className="mt-4 p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900 w-full flex items-center justify-center gap-2">
-            <AlertCircle className="w-4 h-4 text-blue-600 shrink-0" />
-            <span>Show this pass to the Security Guard at the gate.</span>
-          </div>
+              <div className="flex flex-col items-center w-full">
+                <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+                  Security Token
+                </span>
+                <div className="mt-1 px-3 py-1.5 rounded-xl bg-slate-900 text-white font-mono text-xs font-bold tracking-wider shadow-sm break-all max-w-full">
+                  {qrLoading ? 'Loading...' : qrToken || 'UNAVAILABLE'}
+                </div>
+                <p className="text-[11px] text-slate-400 mt-1">
+                  Token expires: {formatDate(expiresAt || application.tokenExpiresAt)}
+                </p>
+              </div>
+
+              <div className="mt-4 p-3 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900 w-full flex items-center justify-center gap-2">
+                <AlertCircle className="w-4 h-4 text-blue-600 shrink-0" />
+                <span>Show this pass to the Security Guard at the gate.</span>
+              </div>
+            </>
+          )}
         </div>
 
         {/* Footer */}

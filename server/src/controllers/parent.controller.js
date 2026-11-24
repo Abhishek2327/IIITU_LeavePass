@@ -82,9 +82,15 @@ export const getOtp = async (req, res, next) => {
 export const verifyOtpHandler = async (req, res, next) => {
   try {
     const { id } = req.params;
-    const { otp } = req.body || {};
-    if (!otp) {
+    const { otp, decision = 'approve', remarks = '' } = req.body || {};
+    if (!otp || typeof otp !== 'string' || !otp.trim()) {
       return res.status(400).json({ status: 'error', message: 'OTP is required.' });
+    }
+    if (!['approve', 'reject'].includes(decision)) {
+      return res.status(400).json({ status: 'error', message: 'Invalid decision. Must be approve or reject.' });
+    }
+    if (decision === 'reject' && (!remarks || !remarks.trim())) {
+      return res.status(400).json({ status: 'error', message: 'Rejection reason is required.' });
     }
 
     const parentId = req.user._id;
@@ -101,7 +107,12 @@ export const verifyOtpHandler = async (req, res, next) => {
     }
 
     // Verify OTP via service (will mark challenge used on success)
-    const verification = await verifyOtp(parentId, app._id, otp);
+    let verification;
+    try {
+      verification = await verifyOtp(parentId, app._id, otp.trim());
+    } catch (otpErr) {
+      return res.status(400).json({ status: 'error', message: otpErr.message || 'Invalid OTP.' });
+    }
     if (!verification.success) {
       const msg = verification.message || 'Invalid OTP';
       return res.status(400).json({ status: 'error', message: msg });
@@ -110,18 +121,49 @@ export const verifyOtpHandler = async (req, res, next) => {
     // Atomically update application status if still pending
     const now = new Date();
     const parentTitle = `${req.user.name} (${req.user.relationship || 'Guardian'})`;
+    const cleanRemarks = typeof remarks === 'string' ? remarks.trim() : '';
+
+    const updateDoc =
+      decision === 'reject'
+        ? {
+            $set: {
+              status: LEAVE_STATUSES.REJECTED,
+              rejectedAt: now,
+              rejectedBy: parentTitle,
+              rejectionReason: cleanRemarks,
+              parentVerifiedAt: now,
+              parentVerificationMethod: 'Parent Portal OTP',
+              parentVerifiedBy: parentTitle,
+              parentVerificationNotes: cleanRemarks,
+            },
+            $push: {
+              history: {
+                stage: 'Rejected',
+                timestamp: now,
+                note: `Rejected via OTP by ${parentTitle}: ${cleanRemarks}`,
+              },
+            },
+          }
+        : {
+            $set: {
+              status: LEAVE_STATUSES.PARENT_VERIFIED,
+              parentVerifiedAt: now,
+              parentVerificationMethod: 'Parent Portal OTP',
+              parentVerifiedBy: parentTitle,
+              parentVerificationNotes: cleanRemarks || 'Approved via OTP verification.',
+            },
+            $push: {
+              history: {
+                stage: 'Parent Verification',
+                timestamp: now,
+                note: `Approved via OTP by ${parentTitle}.`,
+              },
+            },
+          };
+
     const updated = await LeaveApplication.findOneAndUpdate(
       { _id: app._id, status: LEAVE_STATUSES.PENDING_PARENT },
-      {
-        $set: {
-          status: LEAVE_STATUSES.PARENT_VERIFIED,
-          parentVerifiedAt: now,
-          parentVerificationMethod: 'Parent Portal OTP',
-          parentVerifiedBy: parentTitle,
-          parentVerificationNotes: 'Approved via OTP verification.',
-        },
-        $push: { history: { stage: 'Parent Verification', timestamp: now, note: `Approved via OTP by ${parentTitle}.` } },
-      },
+      updateDoc,
       { new: true }
     );
     if (!updated) {

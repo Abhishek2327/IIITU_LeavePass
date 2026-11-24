@@ -10,21 +10,26 @@ import User from '../models/User.js';
  * The key must be a base64 string that decodes to exactly 32 bytes (256 bits).
  * Validation happens at module load time so the application fails fast on mis‑configuration.
  */
-let rawKey = process.env.QR_PASS_ENCRYPTION_KEY;
-if (!rawKey) {
-  // Development fallback: generate a random 32‑byte key and log a warning.
-  console.warn('QR_PASS_ENCRYPTION_KEY not set – using a temporary in‑memory key for development/testing.');
-  rawKey = Buffer.from(crypto.randomBytes(32)).toString('base64');
-}
-let ENCRYPTION_KEY;
-try {
-  const buf = Buffer.from(rawKey, 'base64');
-  if (buf.length !== 32) {
-    throw new Error();
+let cachedKey = null;
+
+function getEncryptionKey() {
+  if (cachedKey) return cachedKey;
+  let rawKey = process.env.QR_PASS_ENCRYPTION_KEY;
+  if (!rawKey) {
+    // Development fallback: generate a random 32-byte key and log a warning.
+    console.warn('QR_PASS_ENCRYPTION_KEY not set – using a temporary in‑memory key for development/testing.');
+    rawKey = Buffer.from(crypto.randomBytes(32)).toString('base64');
   }
-  ENCRYPTION_KEY = buf;
-} catch (e) {
-  throw new Error('QR_PASS_ENCRYPTION_KEY must be a valid base64‑encoded 32‑byte key');
+  try {
+    const buf = Buffer.from(rawKey, 'base64');
+    if (buf.length !== 32) {
+      throw new Error();
+    }
+    cachedKey = buf;
+    return cachedKey;
+  } catch {
+    throw new Error('QR_PASS_ENCRYPTION_KEY must be a valid base64‑encoded 32‑byte key');
+  }
 }
 
 /** Utility: generate a cryptographically random 32‑byte Base64URL token. */
@@ -42,7 +47,7 @@ function hashToken(token) {
 function encryptToken(plainToken) {
   // 12‑byte IV is recommended for GCM
   const iv = crypto.randomBytes(12);
-  const cipher = crypto.createCipheriv('aes-256-gcm', ENCRYPTION_KEY, iv);
+  const cipher = crypto.createCipheriv('aes-256-gcm', getEncryptionKey(), iv);
   const ciphertext = Buffer.concat([cipher.update(plainToken, 'utf8'), cipher.final()]);
   const authTag = cipher.getAuthTag();
   return {
@@ -56,7 +61,7 @@ function encryptToken(plainToken) {
 export function decryptToken({ encryptedToken, iv, authTag }) {
   const decipher = crypto.createDecipheriv(
     'aes-256-gcm',
-    ENCRYPTION_KEY,
+    getEncryptionKey(),
     Buffer.from(iv, 'base64')
   );
   decipher.setAuthTag(Buffer.from(authTag, 'base64'));
@@ -135,6 +140,15 @@ export async function generatePass(applicationId, options = {}, existingSession 
       readConcern: { level: 'local' },
       writeConcern: { w: 'majority' },
     });
+  } catch (err) {
+    const isStandaloneTxError =
+      err?.code === 20 ||
+      (typeof err?.message === 'string' &&
+        err.message.includes('Transaction numbers are only allowed'));
+    if (isStandaloneTxError) {
+      return await core(null);
+    }
+    throw err;
   } finally {
     session.endSession();
   }

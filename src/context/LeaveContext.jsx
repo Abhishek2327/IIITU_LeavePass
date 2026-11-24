@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import { leaveApi } from '../services/api/leaveApi';
 import { securityApi } from '../services/api/securityApi';
 import { useNotification } from './NotificationContext';
+import { useAuth } from './AuthContext';
 import confetti from 'canvas-confetti';
 
 const LeaveContext = createContext(null);
@@ -11,8 +12,13 @@ export const LeaveProvider = ({ children }) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const { showToast } = useNotification();
+  const { user } = useAuth();
 
   const fetchApplications = useCallback(async (filters = {}) => {
+    if (!localStorage.getItem('lam_auth_token')) {
+      setApplications([]);
+      return [];
+    }
     setLoading(true);
     setError(null);
     try {
@@ -27,18 +33,24 @@ export const LeaveProvider = ({ children }) => {
     }
   }, []);
 
-  // Subscribe to storage update events
+  // Fetch when authenticated user changes and subscribe to storage update events
   useEffect(() => {
-    fetchApplications();
-    const handleUpdate = () => {
+    if (user) {
       fetchApplications();
+    } else {
+      setApplications([]);
+    }
+    const handleUpdate = () => {
+      if (user) {
+        fetchApplications();
+      }
     };
 
     window.addEventListener('lam_storage_change', handleUpdate);
     return () => {
       window.removeEventListener('lam_storage_change', handleUpdate);
     };
-  }, [fetchApplications]);
+  }, [user, fetchApplications]);
 
   const createApplication = async (formData) => {
     setLoading(true);
