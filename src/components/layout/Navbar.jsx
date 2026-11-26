@@ -132,13 +132,15 @@ export const Navbar = ({ onOpenSidebar }) => {
         >
           <div className="w-8 h-8 rounded-full bg-slate-900 text-white flex items-center justify-center text-xs font-bold shrink-0 overflow-hidden">
             {user?.avatar ? (
-              <img src={user.avatar} alt={user.name} className="w-full h-full object-cover" />
+              <img src={user.avatar} alt={role === ROLES.ADMIN ? 'Dr. Prince Sharma' : user.name} className="w-full h-full object-cover" />
             ) : (
-              user?.name?.[0] || 'U'
+              role === ROLES.ADMIN ? 'PS' : user?.name?.[0] || 'U'
             )}
           </div>
           <div className="hidden sm:block text-left">
-            <p className="text-xs font-bold text-slate-900 leading-tight">{user?.name || 'Guest User'}</p>
+            <p className="text-xs font-bold text-slate-900 leading-tight">
+              {role === ROLES.ADMIN ? 'Dr. Prince Sharma' : user?.name || 'Guest User'}
+            </p>
             <p className="text-[10px] font-medium text-slate-500 uppercase">{ROLE_LABELS[role] || role}</p>
           </div>
         </Link>

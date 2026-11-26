@@ -68,8 +68,8 @@ export const INITIAL_USERS = [
   {
     id: 'u5',
     role: ROLES.ADMIN,
-    name: 'Prof. Amitabh Sengupta',
-    email: 'admin@college.edu',
+    name: 'Dr. Prince Sharma',
+    email: 'princesharma@iiitu.ac.in',
     mobile: '9765432100',
     designation: 'Dean of Student Affairs',
     status: 'Active',

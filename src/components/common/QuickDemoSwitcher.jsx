@@ -15,7 +15,7 @@ export const QuickDemoSwitcher = () => {
     { role: ROLES.WARDEN, name: 'Rajesh Kumar (Warden)', path: '/warden/dashboard', color: 'hover:border-amber-400' },
     { role: ROLES.HEAD_WARDEN, name: 'Dr. Sunita Verma (Head Warden)', path: '/head-warden/dashboard', color: 'hover:border-purple-400' },
     { role: ROLES.SECURITY, name: 'Vikram Singh (Security Guard)', path: '/security/dashboard', color: 'hover:border-emerald-400' },
-    { role: ROLES.ADMIN, name: 'Dean Sengupta (Super Admin)', path: '/admin/dashboard', color: 'hover:border-rose-400' },
+    { role: ROLES.ADMIN, name: 'Prince Sharma (Super Admin)', path: '/admin/dashboard', color: 'hover:border-rose-400' },
   ];
 
   const handleSelectRole = async (targetRole, targetPath) => {
@@ -34,7 +34,7 @@ export const QuickDemoSwitcher = () => {
             <span className="hidden md:inline">Demo Persona:</span>
           </span>
           <span className="text-xs font-bold text-white truncate max-w-[120px] sm:max-w-none">
-            {user ? user.name.split(' ')[0] : 'Guest'}
+            {user ? (role === ROLES.ADMIN ? 'Prince' : user.name.split(' ')[0]) : 'Guest'}
           </span>
           <button
             onClick={() => setCollapsed(!collapsed)}

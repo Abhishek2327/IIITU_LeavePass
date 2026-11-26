@@ -175,15 +175,19 @@ export const Sidebar = ({ isOpen, onClose }) => {
           <div className="flex items-center gap-3 mb-3 px-2">
             <div className="w-9 h-9 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center text-xs font-bold text-white shrink-0 overflow-hidden">
               {user?.avatar ? (
-                <img src={user.avatar} alt={user.name} className="w-full h-full object-cover" />
+                <img src={user.avatar} alt={role === ROLES.ADMIN ? 'Dr. Prince Sharma' : user.name} className="w-full h-full object-cover" />
               ) : (
-                user?.name?.[0] || 'U'
+                role === ROLES.ADMIN ? 'PS' : user?.name?.[0] || 'U'
               )}
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-xs font-bold text-white truncate">{user?.name || 'User'}</p>
+              <p className="text-xs font-bold text-white truncate">
+                {role === ROLES.ADMIN ? 'Dr. Prince Sharma' : user?.name || 'User'}
+              </p>
               <p className="text-[11px] text-slate-400 truncate">
-                {user?.studentId || user?.email || user?.designation || ROLE_LABELS[role]}
+                {role === ROLES.ADMIN
+                  ? 'princesharma@iiitu.ac.in'
+                  : user?.studentId || user?.email || user?.designation || ROLE_LABELS[role]}
               </p>
             </div>
           </div>

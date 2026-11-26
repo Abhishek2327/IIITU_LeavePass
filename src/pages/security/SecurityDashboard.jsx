@@ -132,7 +132,7 @@ export const SecurityDashboard = () => {
             size="lg"
             icon={CalendarCheck}
             onClick={() => navigate('/security/returns')}
-            className="w-full sm:w-auto text-sm text-white bg-slate-800 hover:bg-slate-700 border-slate-700"
+            className="w-full sm:w-auto text-sm !text-white !bg-slate-800 hover:!bg-slate-700 !border-slate-700"
           >
             Check-In Returning Student
           </Button>

@@ -43,7 +43,7 @@ export const AdminDashboard = () => {
     <div className="space-y-6">
       <PageHeader
         title="Super Administrator Overview"
-        subtitle={`System Operations • Signed in as ${user?.name || 'Dean of Student Affairs'}`}
+        subtitle="System Operations • Signed in as Dr. Prince Sharma"
         badge={
           <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200">
             Full Admin Privileges
