@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../context/NotificationContext';
-import { parentApi } from '../../services/api/parentApi';
+import { realParentApi as parentApi } from '../../services/api/realParentApi';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { SearchBar } from '../../components/tables/SearchBar';
 import { Select } from '../../components/forms/Select';
@@ -40,7 +40,7 @@ export const LeaveVerificationRequests = () => {
 
   const loadRequests = useCallback(() => {
     let ignore = false;
-    parentApi.getVerificationRequests(user?.id, {
+    parentApi.getAllRequests({
       status: statusFilter,
       leaveType: typeFilter,
       search,
@@ -57,7 +57,7 @@ export const LeaveVerificationRequests = () => {
     return () => {
       ignore = true;
     };
-  }, [user?.id, statusFilter, typeFilter, search]);
+  }, [statusFilter, typeFilter, search]);
 
   useEffect(() => {
     const cleanup = loadRequests();
@@ -74,23 +74,25 @@ export const LeaveVerificationRequests = () => {
     setIsVerifyModalOpen(true);
   };
 
-  const handleVerificationResponse = async ({ decision, remarks, otpVerified }) => {
+  const handleVerificationResponse = async ({ decision, remarks, otp, otpVerified }) => {
     if (!selectedVerifyApp) return;
     try {
-      const updated = await parentApi.respondToRequest(user?.id, {
-        applicationId: selectedVerifyApp.id,
+      const updated = await parentApi.respondToRequest({
+        applicationId: selectedVerifyApp._id || selectedVerifyApp.id,
         decision,
         remarks,
+        otp,
         otpVerified,
       });
 
+      const displayId = updated?.applicationId || updated?.id || selectedVerifyApp.id;
       showToast({
         type: decision === 'approve' ? 'success' : 'warning',
         title: decision === 'approve' ? 'Consent Approved' : 'Request Rejected',
         message:
           decision === 'approve'
-            ? `Leave request ${updated.id} verified via OTP and forwarded to Hostel Warden.`
-            : `Leave request ${updated.id} marked as Rejected.`,
+            ? `Leave request ${displayId} verified via OTP and forwarded to Hostel Warden.`
+            : `Leave request ${displayId} marked as Rejected.`,
       });
 
       await loadRequests();

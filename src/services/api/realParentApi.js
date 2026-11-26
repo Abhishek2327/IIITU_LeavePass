@@ -101,6 +101,75 @@ export const realParentApi = {
   },
 
   /**
+   * List all parent-scoped leave applications from GET /api/leaves with optional filters.
+   */
+  async getAllRequests(filters = {}) {
+    try {
+      let apps = await leaveApi.getApplications();
+
+      if (filters.status && filters.status !== 'All') {
+        if (filters.status === 'Pending Action') {
+          apps = apps.filter((a) => a.status === LEAVE_STATUSES.PENDING_PARENT);
+        } else if (filters.status === 'Verified') {
+          apps = apps.filter(
+            (a) =>
+              a.parentVerifiedAt ||
+              [
+                LEAVE_STATUSES.PARENT_VERIFIED,
+                LEAVE_STATUSES.PENDING_HEAD_WARDEN,
+                LEAVE_STATUSES.APPROVED,
+                LEAVE_STATUSES.EXIT_RECORDED,
+                LEAVE_STATUSES.RETURNED,
+                LEAVE_STATUSES.COMPLETED,
+              ].includes(a.status)
+          );
+        } else {
+          apps = apps.filter((a) => a.status === filters.status);
+        }
+      }
+
+      if (filters.leaveType && filters.leaveType !== 'All') {
+        apps = apps.filter((a) => a.leaveType === filters.leaveType);
+      }
+
+      if (filters.search) {
+        const q = filters.search.toLowerCase();
+        apps = apps.filter(
+          (a) =>
+            (a.applicationId || a.id || '').toLowerCase().includes(q) ||
+            a.studentName?.toLowerCase().includes(q) ||
+            a.studentId?.toLowerCase().includes(q) ||
+            a.destination?.toLowerCase().includes(q) ||
+            a.reason?.toLowerCase().includes(q)
+        );
+      }
+
+      return apps.map((a) => ({
+        ...a,
+        id: a.applicationId || a.id || a._id,
+      }));
+    } catch (err) {
+      throw toApiError(err, 'Failed to fetch parent leave requests');
+    }
+  },
+
+  /**
+   * Fetch a single leave application by ID via GET /api/leaves/:id.
+   * Backend enforces guardian-student ownership (403 Forbidden if unlinked).
+   */
+  async getRequestById(applicationId) {
+    try {
+      const app = await leaveApi.getApplicationById(applicationId);
+      return {
+        ...app,
+        id: app.applicationId || app.id || app._id,
+      };
+    } catch (err) {
+      throw toApiError(err, 'Failed to load leave application');
+    }
+  },
+
+  /**
    * Approve / reject a leave request after OTP verification.
    */
   async respondToRequest({ applicationId, decision, remarks, otp, otpVerified }) {

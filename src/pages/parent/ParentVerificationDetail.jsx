@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useNotification } from '../../context/NotificationContext';
-import { parentApi } from '../../services/api/parentApi';
+import { realParentApi as parentApi } from '../../services/api/realParentApi';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { Button } from '../../components/common/Button';
@@ -38,7 +38,7 @@ export const ParentVerificationDetail = () => {
 
   const loadApplication = useCallback(() => {
     let ignore = false;
-    parentApi.getRequestById(user?.id, id)
+    parentApi.getRequestById(id)
       .then((app) => {
         if (!ignore) {
           setUnauthorizedError(null);
@@ -59,7 +59,7 @@ export const ParentVerificationDetail = () => {
     return () => {
       ignore = true;
     };
-  }, [user?.id, id]);
+  }, [id]);
 
   useEffect(() => {
     const cleanup = loadApplication();
@@ -70,22 +70,24 @@ export const ParentVerificationDetail = () => {
     };
   }, [loadApplication]);
 
-  const handleVerificationResponse = async ({ decision, remarks, otpVerified }) => {
+  const handleVerificationResponse = async ({ decision, remarks, otp, otpVerified }) => {
     try {
-      const updated = await parentApi.respondToRequest(user?.id, {
-        applicationId: id,
+      const updated = await parentApi.respondToRequest({
+        applicationId: application?._id || id,
         decision,
         remarks,
+        otp,
         otpVerified,
       });
 
+      const displayId = updated?.applicationId || updated?.id || id;
       showToast({
         type: decision === 'approve' ? 'success' : 'warning',
         title: decision === 'approve' ? 'Consent Approved' : 'Request Rejected',
         message:
           decision === 'approve'
-            ? `Leave application ${updated.id} was verified via OTP and forwarded to Hostel Warden.`
-            : `Leave application ${updated.id} marked as Rejected.`,
+            ? `Leave application ${displayId} was verified via OTP and forwarded to Hostel Warden.`
+            : `Leave application ${displayId} marked as Rejected.`,
       });
 
       await loadApplication();
@@ -95,6 +97,7 @@ export const ParentVerificationDetail = () => {
         title: 'Action Failed',
         message: err.message,
       });
+      throw err;
     }
   };
 
@@ -442,13 +445,15 @@ export const ParentVerificationDetail = () => {
       </div>
 
       {/* OTP Verification Modal */}
-      <ParentOtpVerificationModal
-        isOpen={isVerifyModalOpen}
-        onClose={() => setIsVerifyModalOpen(false)}
-        application={application}
-        parent={user}
-        onVerifyAndRespond={handleVerificationResponse}
-      />
+      {application && (
+        <ParentOtpVerificationModal
+          isOpen={isVerifyModalOpen}
+          onClose={() => setIsVerifyModalOpen(false)}
+          application={{ ...application, id: application._id || application.id }}
+          parent={user}
+          onVerifyAndRespond={handleVerificationResponse}
+        />
+      )}
     </div>
   );
 };
