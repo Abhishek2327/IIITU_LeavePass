@@ -170,6 +170,132 @@ export const realParentApi = {
   },
 
   /**
+   * Fetch currently active leaves outside campus (status === Exit Recorded) from GET /api/leaves.
+   */
+  async getActiveLeaves() {
+    try {
+      const apps = await leaveApi.getApplications();
+      const now = Date.now();
+      return apps
+        .filter(
+          (a) =>
+            a.status === LEAVE_STATUSES.EXIT_RECORDED ||
+            (Boolean(a.exitRecordedAt) && !a.returnRecordedAt)
+        )
+        .map((a) => {
+          const returnTime = a.expectedReturnTime || '20:00';
+          const deadline = new Date(`${a.endDate}T${returnTime}:00`);
+          const diffMs = deadline.getTime() - now;
+          const isOverdue = !Number.isNaN(diffMs) && diffMs < 0;
+          const absHours = Math.max(1, Math.round(Math.abs(diffMs) / (1000 * 60 * 60)));
+          const remainingText = Number.isNaN(diffMs)
+            ? 'Active Outside'
+            : isOverdue
+            ? `Overdue by ${absHours}h`
+            : absHours >= 24
+            ? `${Math.floor(absHours / 24)}d ${absHours % 24}h remaining`
+            : `${absHours}h remaining`;
+
+          return {
+            ...a,
+            id: a.applicationId || a.id || a._id,
+            isOverdue,
+            remainingText,
+          };
+        });
+    } catch (err) {
+      throw toApiError(err, 'Failed to load active leaves');
+    }
+  },
+
+  /**
+   * Build real-time parent notifications from authenticated parent's MongoDB leave history.
+   */
+  async getNotifications() {
+    try {
+      const apps = await leaveApi.getApplications();
+      let readIds = [];
+      try {
+        readIds = JSON.parse(localStorage.getItem('lam_parent_read_notifications') || '[]');
+      } catch {
+        readIds = [];
+      }
+      const readSet = new Set(Array.isArray(readIds) ? readIds : []);
+
+      const items = [];
+      for (const app of apps) {
+        const appId = app.applicationId || app.id || app._id;
+        const history = Array.isArray(app.history) ? app.history : [];
+        if (history.length === 0) {
+          items.push({
+            id: `${appId}-status`,
+            type:
+              app.status === LEAVE_STATUSES.PENDING_PARENT
+                ? 'verification_request'
+                : 'head_warden_decision',
+            title: `${app.leaveType} — ${app.status}`,
+            message: `${app.studentName} (${app.studentId}) • ${app.destination}`,
+            timestamp: app.updatedAt || app.submittedAt || app.createdAt,
+            link: `/parent/verification-requests/${appId}`,
+            read: readSet.has(`${appId}-status`),
+          });
+        } else {
+          history.forEach((h, idx) => {
+            const notifId = `${appId}-h-${idx}`;
+            let type = 'verification_request';
+            if (h.stage?.includes('Parent')) type = 'parent_approved';
+            else if (h.stage?.includes('Warden') && !h.stage?.includes('Head')) type = 'warden_approval';
+            else if (h.stage?.includes('Head Warden')) type = 'head_warden_decision';
+            else if (h.stage?.includes('Exit')) type = 'student_exit';
+            else if (h.stage?.includes('Return')) type = 'student_return';
+            else if (h.stage?.includes('Rejected')) type = 'parent_rejected';
+
+            items.push({
+              id: notifId,
+              type,
+              title: `${h.stage} (${appId})`,
+              message: h.note || `${app.studentName} — ${app.leaveType} to ${app.destination}`,
+              timestamp: h.timestamp || app.updatedAt || app.createdAt,
+              link: `/parent/verification-requests/${appId}`,
+              read: readSet.has(notifId),
+            });
+          });
+        }
+      }
+
+      return items.sort((a, b) => new Date(b.timestamp || 0) - new Date(a.timestamp || 0));
+    } catch (err) {
+      throw toApiError(err, 'Failed to load notifications');
+    }
+  },
+
+  async markNotificationAsRead(notificationId) {
+    let readIds = [];
+    try {
+      readIds = JSON.parse(localStorage.getItem('lam_parent_read_notifications') || '[]');
+    } catch {
+      readIds = [];
+    }
+    const next = Array.from(new Set([...(Array.isArray(readIds) ? readIds : []), notificationId]));
+    localStorage.setItem('lam_parent_read_notifications', JSON.stringify(next));
+    return { success: true };
+  },
+
+  async markAllNotificationsAsRead(notificationIds = []) {
+    let readIds = [];
+    try {
+      readIds = JSON.parse(localStorage.getItem('lam_parent_read_notifications') || '[]');
+    } catch {
+      readIds = [];
+    }
+    const next = Array.from(
+      new Set([...(Array.isArray(readIds) ? readIds : []), ...notificationIds])
+    );
+    localStorage.setItem('lam_parent_read_notifications', JSON.stringify(next));
+    return { success: true };
+  },
+
+  /**
    * Approve / reject a leave request after OTP verification.
    */
   async respondToRequest({ applicationId, decision, remarks, otp, otpVerified }) {

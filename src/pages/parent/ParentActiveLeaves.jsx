@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../../context/AuthContext';
-import { parentApi } from '../../services/api/parentApi';
+import { realParentApi as parentApi } from '../../services/api/realParentApi';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { EmptyState } from '../../components/common/EmptyState';
 import { Button } from '../../components/common/Button';
@@ -17,20 +16,24 @@ import {
 } from 'lucide-react';
 
 export const ParentActiveLeaves = () => {
-  const { user } = useAuth();
   const navigate = useNavigate();
 
   const [activeLeaves, setActiveLeaves] = useState([]);
-  const [_loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   const loadActiveLeaves = useCallback(() => {
     let ignore = false;
-    parentApi.getActiveLeaves(user?.id)
+    setError(null);
+    parentApi.getActiveLeaves()
       .then((data) => {
         if (!ignore) setActiveLeaves(data);
       })
       .catch((err) => {
-        if (!ignore) console.error(err);
+        if (!ignore) {
+          console.error(err);
+          setError(err.message || 'Failed to load active leaves.');
+        }
       })
       .finally(() => {
         if (!ignore) setLoading(false);
@@ -38,7 +41,7 @@ export const ParentActiveLeaves = () => {
     return () => {
       ignore = true;
     };
-  }, [user?.id]);
+  }, []);
 
   useEffect(() => {
     const cleanup = loadActiveLeaves();
@@ -78,6 +81,13 @@ export const ParentActiveLeaves = () => {
       {loading ? (
         <div className="flex items-center justify-center min-h-[300px]">
           <div className="w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin" />
+        </div>
+      ) : error ? (
+        <div className="p-5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 flex items-center justify-between gap-4 text-sm">
+          <span>{error}</span>
+          <Button size="sm" variant="outline" onClick={loadActiveLeaves}>
+            Retry
+          </Button>
         </div>
       ) : activeLeaves.length === 0 ? (
         <EmptyState

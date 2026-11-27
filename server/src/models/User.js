@@ -71,6 +71,50 @@ const userSchema = new mongoose.Schema(
       type: String,
       trim: true,
     },
+    academicYear: {
+      type: String,
+      trim: true,
+    },
+    parentName: {
+      type: String,
+      trim: true,
+    },
+    parentPhone: {
+      type: String,
+      trim: true,
+    },
+    deactivationReason: {
+      type: String,
+      enum: [
+        'Graduated / Passed Out',
+        'Hostel Vacated',
+        'Transferred to Another Institution',
+        'Discontinued Studies',
+        'Suspended',
+        'Deleted by Administrator',
+        'Other',
+        null,
+      ],
+      default: null,
+    },
+    deactivationRemarks: { type: String, trim: true, default: '' },
+    deactivatedAt: { type: Date, default: null },
+    deactivatedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    deactivatedByName: { type: String, trim: true, default: '' },
+    previousHostel: { type: String, trim: true, default: '' },
+    previousRoom: { type: String, trim: true, default: '' },
+    reactivatedAt: { type: Date, default: null },
+    reactivatedByName: { type: String, trim: true, default: '' },
+    accountAuditHistory: [
+      {
+        action: { type: String, required: true },
+        reason: { type: String, default: '' },
+        remarks: { type: String, default: '' },
+        performedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+        performedByName: { type: String, default: '' },
+        timestamp: { type: Date, default: Date.now },
+      },
+    ],
     parentStudentIds: [
       {
         type: mongoose.Schema.Types.ObjectId,

@@ -1,7 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { adminApi } from '../../services/api/adminApi';
-import { useAuth } from '../../context/AuthContext';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { DashboardCard } from '../../components/common/DashboardCard';
 import { Button } from '../../components/common/Button';
@@ -15,29 +14,54 @@ import {
   DoorOpen,
   ArrowRight,
   Activity,
+  AlertTriangle,
 } from 'lucide-react';
 
 export const AdminDashboard = () => {
-  const { user } = useAuth();
   const navigate = useNavigate();
-  const [stats, setStats] = useState({
-    totalStudents: 0,
-    totalWardens: 0,
-    securityGuards: 0,
-    activeLeaves: 0,
-    pendingApplications: 0,
-    completedLeaves: 0,
-  });
+  const [stats, setStats] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  const loadStats = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true);
+    try {
+      const data = await adminApi.getDashboardStats();
+      setStats(data);
+      setError(null);
+    } catch (err) {
+      setError(err.response?.data?.message || err.message || 'Failed to load dashboard statistics.');
+    } finally {
+      if (!silent) setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    let ignore = false;
-    adminApi.getDashboardStats().then((res) => {
-      if (!ignore) setStats(res);
-    });
-    return () => {
-      ignore = true;
+    loadStats();
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        loadStats({ silent: true });
+      }
     };
-  }, []);
+    const handleFocus = () => loadStats({ silent: true });
+    const handleStorageChange = () => loadStats({ silent: true });
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('focus', handleFocus);
+    window.addEventListener('lam_storage_change', handleStorageChange);
+
+    const intervalId = setInterval(() => {
+      loadStats({ silent: true });
+    }, 15000);
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('focus', handleFocus);
+      window.removeEventListener('lam_storage_change', handleStorageChange);
+      clearInterval(intervalId);
+    };
+  }, [loadStats]);
 
   return (
     <div className="space-y-6">
@@ -51,51 +75,72 @@ export const AdminDashboard = () => {
         }
       />
 
-      {/* Metric Cards Row */}
-      <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
-        <DashboardCard
-          title="Total Students"
-          value={stats.totalStudents}
-          icon={Users}
-          color="blue"
-          onClick={() => navigate('/admin/students')}
-        />
-        <DashboardCard
-          title="Hostel Wardens"
-          value={stats.totalWardens}
-          icon={ShieldAlert}
-          color="purple"
-          onClick={() => navigate('/admin/wardens')}
-        />
-        <DashboardCard
-          title="Security Guards"
-          value={stats.securityGuards}
-          icon={ShieldCheck}
-          color="emerald"
-          onClick={() => navigate('/admin/guards')}
-        />
-        <DashboardCard
-          title="Active Leaves"
-          value={stats.activeLeaves}
-          icon={DoorOpen}
-          color="indigo"
-          onClick={() => navigate('/admin/leaves')}
-        />
-        <DashboardCard
-          title="Pending Queue"
-          value={stats.pendingApplications}
-          icon={Activity}
-          color="amber"
-          onClick={() => navigate('/admin/leaves')}
-        />
-        <DashboardCard
-          title="Completed Leaves"
-          value={stats.completedLeaves}
-          icon={ClipboardList}
-          color="slate"
-          onClick={() => navigate('/admin/leaves')}
-        />
-      </div>
+      {/* Error / Loading / Metric Cards Row */}
+      {error ? (
+        <div className="bg-rose-50 border border-rose-200 rounded-2xl p-4 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 text-rose-800 text-sm">
+            <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0" />
+            <span>{error}</span>
+          </div>
+          <Button size="sm" variant="outline" onClick={() => loadStats()}>
+            Retry
+          </Button>
+        </div>
+      ) : loading && !stats ? (
+        <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+          {Array.from({ length: 6 }).map((_, idx) => (
+            <div
+              key={idx}
+              className="h-28 rounded-2xl bg-slate-100 animate-pulse border border-slate-200/70"
+            />
+          ))}
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+          <DashboardCard
+            title="Total Students"
+            value={stats?.totalStudents ?? 0}
+            icon={Users}
+            color="blue"
+            onClick={() => navigate('/admin/students')}
+          />
+          <DashboardCard
+            title="Hostel Wardens"
+            value={stats?.totalWardens ?? 0}
+            icon={ShieldAlert}
+            color="purple"
+            onClick={() => navigate('/admin/wardens')}
+          />
+          <DashboardCard
+            title="Security Guards"
+            value={stats?.securityGuards ?? 0}
+            icon={ShieldCheck}
+            color="emerald"
+            onClick={() => navigate('/admin/guards')}
+          />
+          <DashboardCard
+            title="Active Leaves"
+            value={stats?.activeLeaves ?? 0}
+            icon={DoorOpen}
+            color="indigo"
+            onClick={() => navigate('/admin/leaves')}
+          />
+          <DashboardCard
+            title="Pending Queue"
+            value={stats?.pendingApplications ?? 0}
+            icon={Activity}
+            color="amber"
+            onClick={() => navigate('/admin/leaves')}
+          />
+          <DashboardCard
+            title="Completed Leaves"
+            value={stats?.completedLeaves ?? 0}
+            icon={ClipboardList}
+            color="slate"
+            onClick={() => navigate('/admin/leaves')}
+          />
+        </div>
+      )}
 
       {/* Admin Quick Action Hub */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">

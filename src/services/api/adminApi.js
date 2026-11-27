@@ -1,88 +1,168 @@
+import axiosClient from './axiosClient';
 import { mockStorage } from '../mockStorage';
-import { LEAVE_STATUSES } from '../../utils/constants';
 
 const delay = (ms = 150) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export const adminApi = {
   async getDashboardStats() {
-    await delay();
-    const users = mockStorage.getUsers();
-    const apps = mockStorage.getApplications();
-
-    const totalStudents = users.filter((u) => u.role === 'student').length;
-    const totalWardens = users.filter((u) => u.role === 'warden' || u.role === 'head_warden').length;
-    const securityGuards = users.filter((u) => u.role === 'security').length;
-
-    const activeLeaves = apps.filter((a) =>
-      [LEAVE_STATUSES.APPROVED, LEAVE_STATUSES.EXIT_RECORDED].includes(a.status)
-    ).length;
-
-    const pendingApplications = apps.filter((a) =>
-      [
-        LEAVE_STATUSES.PENDING_PARENT,
-        LEAVE_STATUSES.PARENT_VERIFIED,
-        LEAVE_STATUSES.PENDING_WARDEN,
-        LEAVE_STATUSES.PENDING_HEAD_WARDEN,
-      ].includes(a.status)
-    ).length;
-
-    const completedLeaves = apps.filter((a) => a.status === LEAVE_STATUSES.COMPLETED).length;
-
-    return {
-      totalStudents: totalStudents + 420, // realistic college base + seed
-      totalWardens,
-      securityGuards,
-      activeLeaves,
-      pendingApplications,
-      completedLeaves: completedLeaves + 86,
-    };
+    const res = await axiosClient.get('/admin/dashboard-stats');
+    if (res.data?.success && res.data?.data) {
+      return res.data.data;
+    }
+    throw new Error(res.data?.message || 'Failed to load dashboard statistics');
   },
 
   async getUsers(role = null) {
-    await delay();
-    const users = mockStorage.getUsers();
-    if (role && role !== 'All') {
-      return users.filter((u) => u.role === role);
+    const res = await axiosClient.get('/admin/users', {
+      params: role && role !== 'All' ? { role } : undefined,
+    });
+    if (res.data?.success && Array.isArray(res.data?.data)) {
+      return res.data.data;
     }
-    return users;
+    throw new Error(res.data?.message || 'Failed to load users');
   },
 
   async saveUser(userData) {
-    await delay();
-    const users = mockStorage.getUsers();
-    if (userData.id) {
-      const idx = users.findIndex((u) => u.id === userData.id);
-      if (idx !== -1) {
-        users[idx] = { ...users[idx], ...userData };
-      }
-    } else {
-      const newUser = {
-        id: `u-${Date.now()}`,
-        status: 'Active',
-        avatar: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80',
-        ...userData,
-      };
-      users.push(newUser);
+    const res = userData.id
+      ? await axiosClient.put(`/admin/users/${userData.id}`, userData)
+      : await axiosClient.post('/admin/users', userData);
+    if (res.data?.success) {
+      window.dispatchEvent(new CustomEvent('lam_storage_change'));
+      return res.data.data;
     }
-    mockStorage.saveUsers(users);
-    return users;
+    throw new Error(res.data?.message || 'Failed to save user');
   },
 
   async toggleUserStatus(userId) {
-    await delay();
-    const users = mockStorage.getUsers();
-    const idx = users.findIndex((u) => u.id === userId);
-    if (idx !== -1) {
-      users[idx].status = users[idx].status === 'Active' ? 'Inactive' : 'Active';
-      mockStorage.saveUsers(users);
-      return users[idx];
+    const res = await axiosClient.patch(`/admin/users/${userId}/toggle-status`);
+    if (res.data?.success) {
+      window.dispatchEvent(new CustomEvent('lam_storage_change'));
+      return res.data.data;
     }
-    throw new Error('User not found');
+    throw new Error(res.data?.message || 'Failed to toggle user status');
   },
 
   async getHostels() {
-    await delay();
-    return mockStorage.getHostels();
+    const res = await axiosClient.get('/admin/hostels');
+    if (res.data?.success && Array.isArray(res.data?.data)) {
+      return res.data.data;
+    }
+    throw new Error(res.data?.message || 'Failed to load hostels');
+  },
+
+  async parseBulkStudentPdf({ file, hostelId, academicYear, onUploadProgress }) {
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('hostelId', hostelId);
+    formData.append('academicYear', academicYear);
+
+    const res = await axiosClient.post('/admin/students/bulk-import/parse', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      onUploadProgress,
+    });
+    if (res.data?.success && res.data?.data) {
+      return res.data.data;
+    }
+    throw new Error(res.data?.message || 'Failed to parse student PDF');
+  },
+
+  async validateBulkStudents({ records, hostelId, academicYear }) {
+    const res = await axiosClient.post('/admin/students/bulk-import/validate', {
+      records,
+      hostelId,
+      academicYear,
+    });
+    if (res.data?.success && res.data?.data) {
+      return res.data.data;
+    }
+    throw new Error(res.data?.message || 'Failed to validate records');
+  },
+
+  async confirmBulkStudentImport({ records, hostelId, academicYear, originalFilename, idempotencyKey }) {
+    const res = await axiosClient.post('/admin/students/bulk-import/confirm', {
+      records,
+      hostelId,
+      academicYear,
+      originalFilename,
+      idempotencyKey,
+    });
+    if (res.data?.success && res.data?.data) {
+      window.dispatchEvent(new CustomEvent('lam_storage_change'));
+      return res.data.data;
+    }
+    throw new Error(res.data?.message || 'Bulk import failed');
+  },
+
+  async getImportHistory() {
+    const res = await axiosClient.get('/admin/students/bulk-import/history');
+    if (res.data?.success && Array.isArray(res.data?.data)) {
+      return res.data.data;
+    }
+    throw new Error(res.data?.message || 'Failed to load import history');
+  },
+
+  async deactivateStudent(studentId, { reason, remarks }) {
+    const res = await axiosClient.post(`/admin/students/${studentId}/deactivate`, {
+      reason,
+      remarks,
+    });
+    if (res.data?.success) {
+      window.dispatchEvent(new CustomEvent('lam_storage_change'));
+      return res.data.data;
+    }
+    throw new Error(res.data?.message || 'Failed to deactivate student');
+  },
+
+  async reactivateStudent(studentId, { hostel, room, remarks }) {
+    const res = await axiosClient.post(`/admin/students/${studentId}/reactivate`, {
+      hostel,
+      room,
+      remarks,
+    });
+    if (res.data?.success) {
+      window.dispatchEvent(new CustomEvent('lam_storage_change'));
+      return res.data.data;
+    }
+    throw new Error(res.data?.message || 'Failed to reactivate student');
+  },
+
+  async bulkDeactivateStudents({ studentIds, reason, remarks, confirmed = true }) {
+    const res = await axiosClient.post('/admin/students/bulk-deactivate', {
+      studentIds,
+      reason,
+      remarks,
+      confirmed,
+    });
+    if (res.data?.success) {
+      window.dispatchEvent(new CustomEvent('lam_storage_change'));
+      return res.data.data;
+    }
+    throw new Error(res.data?.message || 'Bulk deactivation failed');
+  },
+
+  async deleteStudent(studentId, { reason = 'Deleted by Administrator', remarks = '' } = {}) {
+    const res = await axiosClient.delete(`/admin/students/${studentId}`, {
+      data: { reason, remarks },
+    });
+    if (res.data?.success) {
+      window.dispatchEvent(new CustomEvent('lam_storage_change'));
+      return res.data.data;
+    }
+    throw new Error(res.data?.message || 'Failed to delete student');
+  },
+
+  async bulkDeleteStudents({ studentIds, reason = 'Deleted by Administrator', remarks = '', confirmed = true }) {
+    const res = await axiosClient.post('/admin/students/bulk-delete', {
+      studentIds,
+      reason,
+      remarks,
+      confirmed,
+    });
+    if (res.data?.success) {
+      window.dispatchEvent(new CustomEvent('lam_storage_change'));
+      return res.data.data;
+    }
+    throw new Error(res.data?.message || 'Bulk deletion failed');
   },
 
   async saveHostel(hostelData) {

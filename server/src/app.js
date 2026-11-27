@@ -5,6 +5,7 @@ import healthRoutes from './routes/health.routes.js';
 import authRoutes from './routes/auth.routes.js';
 import parentRoutes from './routes/parent.routes.js';
 import leaveRoutes from './routes/leave.routes.js';
+import adminRoutes from './routes/admin.routes.js';
 
 import qrRoutes from './routes/qr.routes.js';
 import { notFound } from './middleware/notFound.js';
@@ -77,6 +78,7 @@ app.use('/api/health', healthRoutes);
 app.use('/health', healthRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/parent', parentRoutes);
+app.use('/api/admin', adminRoutes);
 
 
 // ============================================================================

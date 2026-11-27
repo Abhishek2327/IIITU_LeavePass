@@ -37,6 +37,18 @@ export const LEAVE_TYPES = [
   'Other',
 ];
 
+export const ACADEMIC_YEARS = ['2025-26', '2026-27', '2027-28', '2028-29'];
+export const DEFAULT_ACADEMIC_YEAR = '2026-27';
+
+export const DEACTIVATION_REASONS = [
+  'Graduated / Passed Out',
+  'Hostel Vacated',
+  'Transferred to Another Institution',
+  'Discontinued Studies',
+  'Suspended',
+  'Other',
+];
+
 export const HOSTELS = [
   { id: 'H1', name: 'Aryabhata Boys Hostel', code: 'ABH', type: 'Boys', rooms: 120, capacity: 240, occupied: 215, wardenId: 'u2' },
   { id: 'H2', name: 'Gargi Girls Hostel', code: 'GGH', type: 'Girls', rooms: 100, capacity: 200, occupied: 182, wardenId: 'u2' },

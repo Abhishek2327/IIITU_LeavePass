@@ -103,6 +103,9 @@ export async function generatePass(applicationId, options = {}, existingSession 
     if (!student) {
       throw new Error('Student user not found');
     }
+    if (!student.isActive) {
+      throw new Error('Cannot generate QR pass for an inactive student');
+    }
 
     await revokeActivePass(session, app._id);
 
