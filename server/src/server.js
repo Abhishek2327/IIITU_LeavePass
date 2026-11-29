@@ -2,6 +2,8 @@ import 'dotenv/config';
 import app from './app.js';
 import { connectDB, disconnectDB, maskMongoUri } from './config/db.js';
 import { getJwtSecret } from './config/jwt.js';
+import { validateOtpKey } from './services/otp.service.js';
+import { validateQrPassKey } from './services/qrPass.service.js';
 
 // ============================================================================
 // Environment Validation
@@ -17,8 +19,15 @@ if (!MONGODB_URI || MONGODB_URI.trim() === '') {
 
 try {
   getJwtSecret();
-} catch (jwtErr) {
-  console.error(`\n[FATAL CONFIG ERROR] ${jwtErr.message}\n`);
+  if (process.env.NODE_ENV === 'production') {
+    validateOtpKey();
+    validateQrPassKey();
+    if (!process.env.CLIENT_URL || process.env.CLIENT_URL.trim() === '') {
+      throw new Error('CLIENT_URL is required in production to configure CORS allowed origins.');
+    }
+  }
+} catch (configErr) {
+  console.error(`\n[FATAL CONFIG ERROR] ${configErr.message}\n`);
   process.exit(1);
 }
 

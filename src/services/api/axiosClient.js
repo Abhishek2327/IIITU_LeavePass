@@ -4,7 +4,12 @@ import axios from 'axios';
  * Production-ready Axios instance configured for Express REST backend.
  * In development without backend, mock API services simulate responses.
  */
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5001/api';
+const API_BASE_URL = import.meta.env.VITE_API_URL
+  || (import.meta.env.PROD ? '' : 'http://localhost:5001/api');
+
+if (import.meta.env.PROD && !API_BASE_URL) {
+  throw new Error('VITE_API_URL is required in production builds.');
+}
 
 const axiosClient = axios.create({
   baseURL: API_BASE_URL,

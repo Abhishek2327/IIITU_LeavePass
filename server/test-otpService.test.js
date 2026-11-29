@@ -206,7 +206,7 @@ async function runTests() {
     startDate: '2026-12-05',
     endDate: '2026-12-06',
     destination: 'Home',
-    reason: 'Medical',
+    reason: 'Medical checkup at home',
     parentName: parent.name,
     parentPhone: '9876543210',
   });

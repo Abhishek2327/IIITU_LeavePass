@@ -20,6 +20,10 @@ function getMasterKey() {
   return key;
 }
 
+export function validateOtpKey() {
+  return getMasterKey();
+}
+
 /**
  * Encrypt a plaintext payload (string) using AES‑256‑GCM.
  * Returns a base64 string containing iv || authTag || ciphertext.

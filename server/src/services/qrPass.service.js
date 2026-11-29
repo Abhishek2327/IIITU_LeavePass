@@ -16,6 +16,11 @@ function getEncryptionKey() {
   if (cachedKey) return cachedKey;
   let rawKey = process.env.QR_PASS_ENCRYPTION_KEY;
   if (!rawKey) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error(
+        'FATAL SECURITY INVARIANT: QR_PASS_ENCRYPTION_KEY is required in production and cannot use a temporary in-memory key.'
+      );
+    }
     // Development fallback: generate a random 32-byte key and log a warning.
     console.warn('QR_PASS_ENCRYPTION_KEY not set – using a temporary in‑memory key for development/testing.');
     rawKey = Buffer.from(crypto.randomBytes(32)).toString('base64');
@@ -30,6 +35,10 @@ function getEncryptionKey() {
   } catch {
     throw new Error('QR_PASS_ENCRYPTION_KEY must be a valid base64‑encoded 32‑byte key');
   }
+}
+
+export function validateQrPassKey() {
+  return getEncryptionKey();
 }
 
 /** Utility: generate a cryptographically random 32‑byte Base64URL token. */

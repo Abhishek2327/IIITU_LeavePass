@@ -21,8 +21,8 @@ export const AppLayout = () => {
         </main>
       </div>
 
-      {/* Always-accessible Quick Persona Switcher */}
-      <QuickDemoSwitcher />
+      {/* Quick Persona Switcher (development only) */}
+      {!import.meta.env.PROD && <QuickDemoSwitcher />}
     </div>
   );
 };
